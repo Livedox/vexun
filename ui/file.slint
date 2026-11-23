@@ -1,0 +1,49 @@
+import { FileType } from "file-type.slint";
+import { VerticalBox } from "std-widgets.slint";
+import { FileImage } from "tile.slint";
+import { Colors } from "colors.slint";
+
+
+export struct FileData {
+    idx: int,
+    name: string,
+    path: string,
+    type: FileType,
+    icon: image,
+}
+
+
+export component FileDisplay inherits Rectangle {
+    in property <FileData> file: {
+        name: "Error",
+        path: "C:/Error/Error",
+        type: FileType.Other,
+    };
+
+    VerticalLayout {
+        padding: 0;
+
+        FileImage {
+            icon: file.icon;
+            type: file.type;
+        }
+
+        Rectangle {
+            background: Colors.tertiary;
+            
+            VerticalBox {
+                Text {
+                    text: file.name;
+                    color: Colors.on-tertiary;
+                    font-size: 20px;
+                }
+
+                Text {
+                    text: file.path;
+                    color: Colors.on-tertiary;
+                    font-size: 16px;
+                }
+            }
+        }
+    }
+}

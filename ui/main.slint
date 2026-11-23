@@ -1,0 +1,26 @@
+import { Button, VerticalBox, HorizontalBox, Slider } from "std-widgets.slint";
+import { Colors } from "colors.slint";
+import { AppState } from "app-state.slint";
+import { FileData } from "file.slint";
+import { FileType } from "file-type.slint";
+import { AdaptiveGrid } from "adaptive-grid.slint";
+
+export { AppState, Colors, FileData, FileType }
+
+export component MainWindow inherits Window {
+    title: "Vexun";
+    background: Colors.surface;
+
+    in-out property <image> video-frame;
+    in-out property <bool> is-playing: true;
+    in-out property <[FileData]> files;
+    
+    callback toggle-play();
+
+    VerticalBox {
+        padding: 12px;
+        spacing: 10px;
+
+        AdaptiveGrid { files: root.files; }
+    }
+}

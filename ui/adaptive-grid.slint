@@ -1,0 +1,69 @@
+import { ScrollView } from "std-widgets.slint";
+import { FileData, FileDisplay } from "file.slint";
+import { FileType } from "file-type.slint";
+
+
+export component AdaptiveGrid {
+    in property <[FileData]> files: [
+        {
+            name: "Error",
+            path: "C:/Error/Error",
+            type: FileType.Other,
+        },
+        {
+            name: "Error",
+            path: "C:/Error/Error",
+            type: FileType.Other,
+        },
+        {
+            name: "Error",
+            path: "C:/Error/Error",
+            type: FileType.Other,
+        },
+        {
+            name: "Error",
+            path: "C:/Error/Error",
+            type: FileType.Other,
+        },
+        {
+            name: "Error",
+            path: "C:/Error/Error",
+            type: FileType.Other,
+        },
+    ];
+
+    private property <length> min-card-width: 220px;
+    private property <length> gap: 16px;
+    private property <int> columns: Math.max(1, Math.floor((self.width - gap) / (min-card-width + gap)));
+    private property <int> rows: Math.ceil(files.length / columns);
+    private property <length> card-width: (self.width - gap * (columns + 1)) / columns;
+
+    ScrollView {
+        width: 100%;
+        height: 100%;
+
+        VerticalLayout {
+            padding: root.gap;
+            spacing: root.gap;
+            alignment: start;
+
+            for row-idx in root.rows: HorizontalLayout {
+                spacing: root.gap;
+                alignment: start;
+
+                for col-idx in root.columns: Rectangle {
+                    width: root.card-width;
+                    private property <int> item-index: 
+                        row-idx * root.columns + col-idx;
+
+                    if item-index < root.files.length: Rectangle {
+                        FileDisplay {
+                            width: parent.width;
+                            file: root.files[item-index];
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

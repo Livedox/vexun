@@ -1,0 +1,32 @@
+import { AboutSlint, VerticalBox } from "std-widgets.slint";
+import { Colors } from "colors.slint";
+import { FileType } from "file-type.slint";
+
+export component FileImage inherits Rectangle {
+    height: self.width * 9 / 16;
+    background: Colors.tertiary-container;
+
+    in property <FileType> type: Other;
+    in property <image> icon;
+    in property <image> backup-icon:
+        type == FileType.Image ? @image-url("../assets/image_preview.svg") :
+        type == FileType.Video ? @image-url("../assets/video_preview.svg") :
+        type == FileType.Audio ? @image-url("../assets/audio_preview.svg") :
+            @image-url("../assets/other_preview.svg");
+
+
+    if icon.width > 0: Image {
+        source: root.icon;
+        width: parent.width;
+        height: parent.height;
+        image-fit: contain;
+    }
+
+    if icon.width == 0: Image {
+        source: root.backup-icon;
+        colorize: Colors.on-tertiary-container;
+        width: parent.width;
+        height: parent.height;
+        image-fit: contain;
+    }
+}

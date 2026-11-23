@@ -1,0 +1,26 @@
+export enum FilesView {
+    List,
+    Table,
+    One
+}
+
+export global AppState {
+    in-out property <float> length: 0.0;
+    in-out property <float> current-time: 0.0;
+    in-out property <float> progress: 0.0;
+    in-out property <float> sound-volume: 0.0;
+    in-out property <bool> is-playing: false;
+    in-out property <[float]> sound-bars: [
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+    ];
+    in property <image> video-frame;
+    in property <FilesView> files-view: FilesView.List;
+
+
+    callback start-hover(int);
+    callback end-hover(int);
+    callback open-file(int);
+}
