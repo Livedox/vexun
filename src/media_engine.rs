@@ -13,8 +13,18 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
+use crate::media_engine::utils::pts_to_us;
+use crate::media_engine::video::{VideoMsg, run_video_worker};
+use crate::media_engine::audio::{AudioMsg, run_audio_worker};
+
+
+pub mod utils;
+pub mod audio;
+pub mod video;
+
 
 use crate::media_clock::MediaClock;
+use crate::media_engine::video::DecodedVideoFrame;
 
 #[derive(Debug, Clone)]
 pub struct TrackInfo {
@@ -48,12 +58,6 @@ pub struct SubtitleEvent {
     pub text: String,
 }
 
-pub struct DecodedVideoFrame {
-    pub width: u32,
-    pub height: u32,
-    pub rgba: Vec<u8>,
-    pub pts_us: i64,
-}
 
 pub enum PlayerCommand {
     Open {
@@ -77,19 +81,6 @@ pub enum PlayerEvent {
     EndOfFile,
 }
 
-/// Единые сообщения для внутренних воркеров (один канал на воркер!)
-enum VideoMsg {
-    Open(ffmpeg::codec::Parameters, ffmpeg::Rational, u32, u32),
-    Packet(ffmpeg::Packet, u64),
-    Resize(u32, u32),
-    Flush,
-}
-
-enum AudioMsg {
-    Open(ffmpeg::codec::Parameters, ffmpeg::Rational, u32),
-    Packet(ffmpeg::Packet, u64),
-    Flush,
-}
 
 #[derive(Clone)]
 pub struct MediaPlayerHandler {
@@ -139,19 +130,15 @@ impl MediaEngine {
         let (video_out_tx, video_out_rx) = flume::bounded(2);
         let (sub_tx, sub_rx) = flume::bounded(64);
 
-        // Два простых канала к воркерам (закрытие канала автоматически завершает поток!)
         let (v_tx, v_rx) = flume::bounded::<VideoMsg>(64);
         let (a_tx, a_rx) = flume::bounded::<AudioMsg>(128);
 
-        // 1. Поток ВИДЕО
         let v_clock = clock.clone();
         let v_handle = thread::spawn(move || run_video_worker(v_rx, video_out_tx, v_clock));
 
-        // 2. Поток АУДИО
         let a_clock = clock.clone();
         let a_handle = thread::spawn(move || run_audio_worker(a_rx, prod, a_clock));
 
-        // 3. Поток ДЕМУЛЬТИПЛЕКСЕРА
         let d_clock = clock.clone();
         let join_handle = thread::spawn(move || {
             Demuxer {
@@ -173,8 +160,6 @@ impl MediaEngine {
             }
             .run();
 
-            // Когда Demuxer выходит (Stop), v_tx и a_tx уничтожаются,
-            // и оба воркера сами выходят из `while let Ok(msg) = rx.recv()`
             let _ = v_handle.join();
             let _ = a_handle.join();
         });
@@ -194,230 +179,7 @@ impl MediaEngine {
     }
 }
 
-// ============================================================================
-// 1. ВОРКЕР ВИДЕО (ровно одна функция!)
-// ============================================================================
-fn run_video_worker(rx: Receiver<VideoMsg>, out_tx: Sender<DecodedVideoFrame>, clock: MediaClock) {
-    let mut state: Option<(ffmpeg::decoder::Video, SwsContext, ffmpeg::Rational)> = None;
-    let mut raw = frame::Video::empty();
 
-    while let Ok(msg) = rx.recv() {
-        match msg {
-            VideoMsg::Open(params, tb, req_w, req_h) => {
-                if let Ok(mut ctx) = ffmpeg::codec::context::Context::from_parameters(params) {
-                    ctx.set_threading(ffmpeg::threading::Config {
-                        kind: ffmpeg::threading::Type::Frame,
-                        count: 0,
-                    });
-                    if let Ok(dec) = ctx.decoder().video() {
-                        let w = if req_w == 0 { dec.width() } else { req_w };
-                        let h = if req_h == 0 { dec.height() } else { req_h };
-                        if let Ok(scaler) = SwsContext::get(
-                            dec.format(),
-                            dec.width(),
-                            dec.height(),
-                            Pixel::RGBA,
-                            w,
-                            h,
-                            Flags::FAST_BILINEAR,
-                        ) {
-                            state = Some((dec, scaler, tb));
-                        }
-                    }
-                }
-            }
-            VideoMsg::Resize(w, h) => {
-                if let Some((dec, scaler, _)) = &mut state {
-                    if w > 0 && h > 0 {
-                        let _ = scaler.cached(
-                            dec.format(),
-                            dec.width(),
-                            dec.height(),
-                            Pixel::RGBA,
-                            w,
-                            h,
-                            Flags::FAST_BILINEAR,
-                        );
-                    }
-                }
-            }
-            VideoMsg::Flush => {
-                if let Some((dec, _, _)) = &mut state {
-                    dec.flush();
-                }
-            }
-            VideoMsg::Packet(packet, genc) => {
-                if genc != clock.current_generation() {
-                    continue;
-                }
-                let Some((dec, scaler, tb)) = &mut state else {
-                    continue;
-                };
-
-                if dec.send_packet(&packet).is_ok() {
-                    while dec.receive_frame(&mut raw).is_ok() {
-                        if genc != clock.current_generation() {
-                            break;
-                        }
-
-                        let raw_pts = raw.pts().or_else(|| raw.timestamp()).unwrap_or(0);
-                        let pts_us = pts_to_us(raw_pts, *tb);
-
-                        if pts_us < clock.seek_target_us() {
-                            continue;
-                        }
-
-                        clock.anchor_video_pts_if_no_audio(pts_us);
-
-                        // Точная синхронизация со звуком + мгновенная пауза
-                        loop {
-                            if genc != clock.current_generation() {
-                                break;
-                            }
-                            if clock.is_paused() {
-                                thread::sleep(Duration::from_millis(5));
-                                continue;
-                            }
-                            let now_us = clock.time_us();
-                            if now_us < 0 {
-                                thread::sleep(Duration::from_millis(2));
-                                continue;
-                            }
-                            let diff = pts_us - now_us;
-                            if diff <= 1_500 || diff > 5_000_000 {
-                                break;
-                            }
-                            thread::sleep(Duration::from_micros((diff - 1_000).min(5_000) as u64));
-                        }
-
-                        if genc != clock.current_generation() {
-                            break;
-                        }
-
-                        let mut rgba_frame = frame::Video::empty();
-                        if scaler.run(&raw, &mut rgba_frame).is_ok() {
-                            let frame_msg = DecodedVideoFrame {
-                                width: rgba_frame.width(),
-                                height: rgba_frame.height(),
-                                rgba: strip_stride(&rgba_frame),
-                                pts_us,
-                            };
-                            if out_tx.send(frame_msg).is_err() {
-                                return; // UI закрылся
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ============================================================================
-// 2. ВОРКЕР АУДИО (ровно одна функция!)
-// ============================================================================
-fn run_audio_worker(rx: Receiver<AudioMsg>, mut prod: HeapProd<f32>, clock: MediaClock) {
-    let mut state: Option<(ffmpeg::decoder::Audio, SwrContext, ffmpeg::Rational)> = None;
-    let mut raw = frame::Audio::empty();
-    while let Ok(msg) = rx.recv() {
-        match msg {
-            AudioMsg::Open(params, tb, out_rate) => {
-                if let Ok(ctx) = ffmpeg::codec::context::Context::from_parameters(params) {
-                    if let Ok(dec) = ctx.decoder().audio() {
-                        let layout = if dec.channel_layout().is_empty() {
-                            ChannelLayout::default(dec.channels() as i32)
-                        } else {
-                            dec.channel_layout()
-                        };
-                        if let Ok(swr) = SwrContext::get(
-                            dec.format(),
-                            layout,
-                            dec.rate(),
-                            Sample::F32(SampleType::Packed),
-                            ChannelLayout::STEREO,
-                            out_rate,
-                        ) {
-                            state = Some((dec, swr, tb));
-                        }
-                    }
-                }
-            }
-            AudioMsg::Flush => {
-                if let Some((dec, swr, _)) = &mut state {
-                    dec.flush();
-                    let mut dummy = frame::Audio::empty();
-                    while swr.flush(&mut dummy).map(|m| m.is_some()).unwrap_or(false) {}
-                }
-            }
-            AudioMsg::Packet(packet, genc) => {
-                if genc != clock.current_generation() {
-                    continue;
-                }
-                let Some((dec, swr, tb)) = &mut state else {
-                    continue;
-                };
-                if dec.send_packet(&packet).is_ok() {
-                    while dec.receive_frame(&mut raw).is_ok() {
-                        if genc != clock.current_generation() {
-                            break;
-                        }
-                        let raw_pts = raw.pts().or_else(|| raw.timestamp()).unwrap_or(0);
-                        let pts_us = pts_to_us(raw_pts, *tb);
-                        if pts_us < clock.seek_target_us() {
-                            continue;
-                        }
-                        let mut resampled = frame::Audio::empty();
-                        if let Ok(delay) = swr.run(&raw, &mut resampled) {
-                            push_samples(&mut prod, &clock, &resampled, pts_us, genc);
-                            if delay.is_some() {
-                                while let Ok(more) = swr.flush(&mut resampled) {
-                                    if resampled.samples() == 0 {
-                                        break;
-                                    }
-                                    push_samples(&mut prod, &clock, &resampled, pts_us, genc);
-                                    if more.is_none() {
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-fn push_samples(
-    prod: &mut HeapProd<f32>,
-    clock: &MediaClock,
-    resampled: &frame::Audio,
-    pts_us: i64,
-    genc: u64,
-) {
-    let count = resampled.samples();
-    if count == 0 || genc != clock.current_generation() {
-        return;
-    }
-    let byte_len = count * 2 * std::mem::size_of::<f32>();
-    let samples: Vec<f32> = resampled.data(0)[..byte_len]
-        .chunks_exact(4)
-        .map(|b| f32::from_ne_bytes([b[0], b[1], b[2], b[3]]))
-        .collect();
-    clock.anchor_audio_pts(pts_us);
-    let mut written = 0;
-    while written < samples.len() {
-        if genc != clock.current_generation() {
-            return;
-        }
-        written += prod.push_slice(&samples[written..]);
-        if written < samples.len() {
-            thread::sleep(Duration::from_millis(2));
-        }
-    }
-}
-// ============================================================================
-// 3. ДЕМУЛЬТИПЛЕКСЕР (управляет чтением файла и рассылкой)
-// ============================================================================
 struct Demuxer {
     cmd_rx: Receiver<PlayerCommand>,
     event_tx: Sender<PlayerEvent>,
@@ -481,7 +243,8 @@ impl Demuxer {
             }
         }
     }
-    /// Неблокирующая отправка в видеоворкер (не теряет пакет при паузе, но сбрасывает при Seek!)
+    
+
     fn send_video(&mut self, pkt: ffmpeg::Packet, genc: u64) -> bool {
         let mut msg = VideoMsg::Packet(pkt, genc);
         loop {
@@ -505,6 +268,8 @@ impl Demuxer {
             }
         }
     }
+
+
     fn send_audio(&mut self, pkt: ffmpeg::Packet, genc: u64) -> bool {
         let mut msg = AudioMsg::Packet(pkt, genc);
         loop {
@@ -528,6 +293,8 @@ impl Demuxer {
             }
         }
     }
+
+
     fn handle_cmd(&mut self, cmd: PlayerCommand) -> bool {
         match cmd {
             PlayerCommand::Open {
@@ -580,6 +347,8 @@ impl Demuxer {
         }
         true
     }
+
+
     fn open_file(&mut self, path: &PathBuf) {
         let ictx = match ffmpeg::format::input(path) {
             Ok(ctx) => ctx,
@@ -669,6 +438,8 @@ impl Demuxer {
         self.init_sub();
         let _ = self.event_tx.send(PlayerEvent::Loaded(meta));
     }
+
+
     fn init_video(&self) {
         if let (Some(ictx), Some(idx)) = (&self.ictx, self.active_v) {
             if let Some(s) = ictx.stream(idx) {
@@ -681,6 +452,8 @@ impl Demuxer {
             }
         }
     }
+
+
     fn init_audio(&self) {
         if let (Some(ictx), Some(idx)) = (&self.ictx, self.active_a) {
             if let Some(s) = ictx.stream(idx) {
@@ -692,6 +465,8 @@ impl Demuxer {
             }
         }
     }
+
+
     fn init_sub(&mut self) {
         self.sub_dec = None;
         if let (Some(ictx), Some(idx)) = (&self.ictx, self.active_s) {
@@ -702,6 +477,8 @@ impl Demuxer {
             }
         }
     }
+
+
     fn decode_sub(&mut self, packet: &ffmpeg::Packet) {
         let (Some(dec), Some(ictx), Some(idx)) = (&mut self.sub_dec, &self.ictx, self.active_s)
         else {
@@ -727,23 +504,4 @@ impl Demuxer {
         }
     }
 }
-#[inline]
-fn pts_to_us(pts: i64, tb: ffmpeg::Rational) -> i64 {
-    (pts as i128 * tb.numerator() as i128 * 1_000_000 / tb.denominator() as i128) as i64
-}
-fn strip_stride(frame: &frame::Video) -> Vec<u8> {
-    let w = frame.width() as usize;
-    let h = frame.height() as usize;
-    let stride = frame.stride(0);
-    let row_bytes = w * 4;
-    let data = frame.data(0);
-    if stride == row_bytes {
-        return data[..row_bytes * h].to_vec();
-    }
-    let mut out = Vec::with_capacity(row_bytes * h);
-    for y in 0..h {
-        let start = y * stride;
-        out.extend_from_slice(&data[start..start + row_bytes]);
-    }
-    out
-}
+

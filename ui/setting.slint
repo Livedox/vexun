@@ -1,0 +1,73 @@
+import { Colors } from "colors.slint";
+import { LinkText } from "link-text.slint";
+import { M3Button } from "m3button.slint";
+import { AppState, AppScreen } from "app-state.slint";
+
+export component Setting inherits Rectangle {
+    HorizontalLayout {
+        alignment: center;
+        VerticalLayout {
+            alignment: start;
+
+            M3Button {
+                text: @tr("Back");
+                clicked => {AppState.screen = AppScreen.Main}
+            }
+
+            Text {
+                text: @tr("If you found the app useful, please support me here:");
+                font-size: 22px;
+                color: Colors.on-surface;
+            }
+            LinkText {
+                text: "https://boosty.to/livedox";
+                font-size: 22px;
+            }
+
+
+            VerticalLayout {
+                alignment: start;
+
+                Text {
+                    text: "©2026 Dmitry Kraykovsky (Livedox)";
+                    font-size: 20px;
+                    color: Colors.on-surface;
+                }
+                Text {
+                    text: @tr("Licensed under the GNU GPLv3 [View License]");
+                    font-size: 20px;
+                    color: Colors.on-surface;
+                }
+                Text {
+                    text: @tr("Uses FFmpeg libraries (GPLv3)");
+                    font-size: 20px;
+                    color: Colors.on-surface;
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    Text {
+                        text: @tr("Source code: ");
+                        font-size: 20px;
+                        color: Colors.on-surface;
+                    }
+                    LinkText {
+                        text: "https://github.com/Livedox/vexun";
+                        font-size: 20px;
+                    }
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    Text {
+                        text: @tr("Download: ");
+                        font-size: 20px;
+                        color: Colors.on-surface;
+                    }
+                    LinkText {
+                        text: "Place itch.io link";
+                        font-size: 20px;
+                    }
+                }
+            }
+        }
+    }   
+}

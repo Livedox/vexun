@@ -13,35 +13,43 @@ export struct FileData {
 }
 
 
-export component FileDisplay inherits Rectangle {
+export component FileDisplay inherits VerticalLayout {
     in property <FileData> file: {
         name: "Error",
         path: "C:/Error/Error",
         type: FileType.Other,
     };
 
-    VerticalLayout {
-        padding: 0;
+    vertical-stretch: 0;
 
+    VerticalLayout {
+        vertical-stretch: 0;
         FileImage {
+            width: 100%;
             icon: file.icon;
             type: file.type;
         }
-
+    
         Rectangle {
             background: Colors.tertiary;
-            
-            VerticalBox {
+            height: 100px;
+            vertical-stretch: 0;
+
+            VerticalLayout {
+                vertical-stretch: 0;
+
                 Text {
                     text: file.name;
                     color: Colors.on-tertiary;
                     font-size: 20px;
+                    overflow: elide;
                 }
-
+    
                 Text {
                     text: file.path;
                     color: Colors.on-tertiary;
                     font-size: 16px;
+                    overflow: elide;
                 }
             }
         }

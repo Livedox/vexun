@@ -1,3 +1,9 @@
+export enum AppScreen {
+    Setting,
+    Main,
+    Files,
+}
+
 export enum FilesView {
     List,
     Table,
@@ -18,9 +24,12 @@ export global AppState {
     ];
     in property <image> video-frame;
     in property <FilesView> files-view: FilesView.List;
+    in-out property <AppScreen> screen: AppScreen.Main;
+    in-out property <[string]> recents: ["s", "d"];
 
 
     callback start-hover(int);
     callback end-hover(int);
     callback open-file(int);
+    callback open-recent(string);
 }

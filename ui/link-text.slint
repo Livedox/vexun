@@ -1,0 +1,28 @@
+import { Colors } from "colors.slint";
+
+export component LinkText inherits Rectangle {
+    in property <string> text: "Press";
+    in property <color> text-color: Colors.on-surface;
+    in property <length> font-size: 14px;
+    callback clicked <=> touch.clicked;
+
+    width: label.width;
+    height: label.height + 2px;
+
+    label := Text {
+        text: root.text;
+        color: touch.pressed ? root.text-color.darker(0.3) : root.text-color;
+        font-size: root.font-size;
+    }
+
+    Rectangle {
+        y: label.height;
+        width: label.width;
+        height: 1px;
+        background: label.color;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+    }
+}

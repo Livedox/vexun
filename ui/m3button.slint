@@ -1,0 +1,81 @@
+import { Colors } from "colors.slint";
+
+export enum M3ButtonVariant {
+    filled,
+    tonal,
+    outlined,
+    text, 
+}
+
+export component M3Button inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <M3ButtonVariant> variant: M3ButtonVariant.filled;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    min-height: 40px;
+    border-radius: 4px;
+    clip: true;
+
+    background: !root.enabled ? (
+        root.variant == M3ButtonVariant.outlined || root.variant == M3ButtonVariant.text
+            ? transparent
+            : Colors.on-surface.with-alpha(0.12)
+    ) : (
+        root.variant == M3ButtonVariant.filled ? Colors.primary :
+        root.variant == M3ButtonVariant.tonal ? Colors.secondary-container :
+        transparent
+    );
+
+    border-width: root.variant == M3ButtonVariant.outlined ? 1px : 0px;
+    border-color: !root.enabled
+        ? Colors.on-surface.with-alpha(0.12)
+        : Colors.outline;
+
+    property <color> content-color: !root.enabled ? Colors.on-surface.with-alpha(0.38) : (
+        root.variant == M3ButtonVariant.filled ? Colors.on-primary :
+        root.variant == M3ButtonVariant.tonal ? Colors.on-secondary-container :
+        Colors.primary
+    );
+
+    Rectangle {
+        background: !root.enabled ? transparent : (
+            touch.pressed ? root.content-color.with-alpha(0.12) :
+            touch.has-hover ? root.content-color.with-alpha(0.08) :
+            transparent
+        );
+        animate background { duration: 120ms; easing: ease-out; }
+    }
+
+    HorizontalLayout {
+        padding-left: root.variant == M3ButtonVariant.text ? 12px : (root.icon.width > 0 ? 16px : 24px);
+        padding-right: root.variant == M3ButtonVariant.text ? 12px : 24px;
+        spacing: 8px;
+        alignment: center;
+
+        if root.icon.width > 0 : Image {
+            source: root.icon;
+            width: 18px;
+            height: 18px;
+            colorize: root.content-color;
+        }
+
+        Text {
+            text: root.text;
+            color: root.content-color;
+            font-size: 14px;
+            font-weight: 500;
+            letter-spacing: 0.1px;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            root.clicked();
+        }
+    }
+}

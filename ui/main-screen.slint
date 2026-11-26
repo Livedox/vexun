@@ -1,0 +1,32 @@
+import { FileDropButton } from "main-screen/file-drop.slint";
+import { Button } from "std-widgets.slint";
+import { AppState, AppScreen } from "app-state.slint";
+import { Colors } from "colors.slint";
+import { LinkText } from "link-text.slint";
+import { M3Button, M3ButtonVariant } from "m3button.slint";
+
+export component MainScreen inherits Rectangle {
+    HorizontalLayout {
+        alignment: center;
+        VerticalLayout {
+            padding-top: 30px;
+            alignment: start;
+            spacing: 10px;
+            HorizontalLayout {
+                M3Button {
+                    text: @tr("Setting");
+                    clicked => {
+                        AppState.screen = AppScreen.Setting;
+                    }
+                    variant: M3ButtonVariant.tonal;
+                }
+                FileDropButton {}
+            }
+
+            for recent in AppState.recents : LinkText {
+                text: recent;
+                font-size: 20px;
+            }
+        }
+    }   
+}
