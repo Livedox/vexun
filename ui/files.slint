@@ -1,0 +1,71 @@
+import { ListView, Button } from "std-widgets.slint";
+import { FileDisplay } from "file.slint";
+import { FileType } from "file-type.slint";
+import { Colors } from "colors.slint";
+import { AppState, AppScreen, FilesView } from "app-state.slint";
+import { BigFileDisplay } from "big-file.slint";
+import { FileData } from "file-data.slint";
+
+export component Files inherits Rectangle {
+    in property <[FileData]> files;
+
+    VerticalLayout {
+        hotbar := Rectangle {
+            height: 30px;
+            background: Colors.tertiary-container;
+
+            HorizontalLayout {
+                Button {
+                    text: "Change Screen";
+                    clicked => {
+                        AppState.change-screen(AppScreen.Main)
+                    }
+                }
+
+                Text {
+                    text: AppState.current-file-idx + "/" + files.length;
+                    color: Colors.on-tertiary-container;
+                }
+            }
+        }
+        if AppState.files-view == FilesView.List : ListView {
+            for file in root.files : FileDisplay {
+                file: file;
+            }
+        }
+
+        if AppState.files-view == FilesView.One : Rectangle {
+            HorizontalLayout {
+                alignment: space-between;
+                BigFileDisplay {
+                    file: root.files[AppState.current-file-idx];
+                    width: 100%;
+                }
+            }
+
+
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                background: Colors.tertiary;
+                width: 20px;
+                z: 1.0;
+                opacity: 0.1;
+            }
+
+            Rectangle {
+                x: root.width - 20px;
+                y: 0px;
+                background: Colors.tertiary;
+                width: 20px;
+                z: 1.0;
+                opacity: 0.1;
+
+                Button {
+                    text: "next";
+                    clicked => {AppState.next-file()}
+                }
+            }
+        }
+    }
+}

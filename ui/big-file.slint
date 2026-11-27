@@ -1,0 +1,38 @@
+import { FileData } from "file-data.slint";
+import { FileType } from "file-type.slint";
+import { AppState } from "app-state.slint";
+import { Colors } from "colors.slint";
+
+export component BigFileDisplay inherits Rectangle {
+    in property <FileData> file: {
+        name: "Error",
+        path: "C:/Error/Error",
+        type: FileType.Other,
+    };
+
+    if file.type == FileType.Image : Image {
+        source: AppState.current-image;
+        width: 100%;
+        height: 100%;
+        image-fit: contain;
+    }
+
+    if file.type == FileType.Video: Image {
+        source: AppState.video-frame;
+        width: 100%;
+        height: 100%;
+        image-fit: contain;
+    }
+
+    if file.type == FileType.Audio : HorizontalLayout {
+        alignment: space-around;
+        for bar in AppState.sound-bars : Rectangle {
+            width: 3.0%;
+            height: bar * 100px;
+            background: Colors.primary;
+            animate height {
+                duration: 50ms;
+            }
+        }
+    }
+}

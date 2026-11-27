@@ -1,13 +1,25 @@
-import { Button, VerticalBox, HorizontalBox, Slider, ScrollView } from "std-widgets.slint";
+import { Button, VerticalBox, HorizontalBox, Slider, ScrollView, ListView } from "std-widgets.slint";
 import { Colors } from "colors.slint";
 import { AppState, AppScreen } from "app-state.slint";
-import { FileData, FileDisplay } from "file.slint";
+import { FileDisplay } from "file.slint";
 import { FileType } from "file-type.slint";
-import { AdaptiveGrid } from "adaptive-grid.slint";
+import { FileData } from "file-data.slint";
 import { MainScreen } from "main-screen.slint";
 import { Setting } from "setting.slint";
+import { ThemeMode } from "./setting/brightness-selector.slint";
+import { ThemeColor } from "./setting/color-swatch.slint";
+import { FileApi } from "./main-screen/file-drop.slint";
+import { Files } from "files.slint";
 
-export { AppState, Colors, FileData, FileType }
+export {
+    AppState,
+    Colors,
+    FileData,
+    FileType,
+    ThemeMode,
+    ThemeColor,
+    FileApi,
+}
 
 export component MainWindow inherits Window {
     title: "Vexun";
@@ -47,11 +59,11 @@ export component MainWindow inherits Window {
     
     callback toggle-play();
 
+    
+
     if AppState.screen == AppScreen.Main : MainScreen {}
     if AppState.screen == AppScreen.Setting : Setting {}
-    if AppState.screen == AppScreen.Files : AdaptiveGrid {
-        vertical-stretch: 1;
-        horizontal-stretch: 1;
+    if AppState.screen == AppScreen.Files : Files {
         files: root.files;
     }
 

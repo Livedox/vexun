@@ -1,3 +1,6 @@
+import { ThemeColor } from "./setting/color-swatch.slint";
+import { ThemeMode } from "./setting/brightness-selector.slint";
+
 export enum AppScreen {
     Setting,
     Main,
@@ -6,7 +9,6 @@ export enum AppScreen {
 
 export enum FilesView {
     List,
-    Table,
     One
 }
 
@@ -23,13 +25,19 @@ export global AppState {
         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
     ];
     in property <image> video-frame;
-    in property <FilesView> files-view: FilesView.List;
+    in property <image> current-image;
+    in property <FilesView> files-view: FilesView.One;
+    in-out property <int> current-file-idx: 0;
     in-out property <AppScreen> screen: AppScreen.Main;
-    in-out property <[string]> recents: ["s", "d"];
-
+    in-out property <[string]> recents;
+    in property <ThemeColor> theme-color: ThemeColor.Peach;
+    in property <ThemeMode> theme-mode: ThemeMode.System;
 
     callback start-hover(int);
     callback end-hover(int);
     callback open-file(int);
     callback open-recent(string);
+    callback change-screen(AppScreen);
+    callback next-file();
+    callback prev-file();
 }

@@ -1,0 +1,52 @@
+import { Colors } from "../colors.slint";
+
+export enum ThemeMode {
+    System,
+    Light,
+    Dark,
+}
+
+export component BrightnessSelector inherits Rectangle {
+    in-out property <ThemeMode> mode: ThemeMode.System;
+    callback mode-changed(ThemeMode);
+
+    height: 38px;
+    border-radius: self.height / 2;
+    border-width: 1px;
+    border-color: Colors.outline;
+    clip: true;
+
+    HorizontalLayout {
+        for item in [
+            { m: ThemeMode.Light,  label: @tr("Светлая") },
+            { m: ThemeMode.Dark,   label: @tr("Темная") },
+            { m: ThemeMode.System, label: @tr("Система") },
+        ] : Rectangle {
+            property <bool> active: item.m == root.mode;
+            background: active ? Colors.secondary-container : transparent;
+
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                alignment: center;
+
+                Text {
+                    text: item.label;
+                    color: active ? Colors.on-secondary-container : Colors.on-surface;
+                    font-size: 13px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
+            }
+
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.mode = item.m;
+                    root.mode-changed(item.m);
+                }
+            }
+        }
+    }
+}
+

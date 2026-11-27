@@ -2,6 +2,9 @@ import { Colors } from "colors.slint";
 import { LinkText } from "link-text.slint";
 import { M3Button } from "m3button.slint";
 import { AppState, AppScreen } from "app-state.slint";
+import { LanguageSelector } from "language-selector.slint";
+import { BrightnessSelector } from "setting/brightness-selector.slint";
+import { ThemeColor } from "setting/choose-theme-color.slint";
 
 export component Setting inherits Rectangle {
     HorizontalLayout {
@@ -13,6 +16,14 @@ export component Setting inherits Rectangle {
                 text: @tr("Back");
                 clicked => {AppState.screen = AppScreen.Main}
             }
+
+            LanguageSelector {}
+            HorizontalLayout {
+                spacing: 10px;
+                BrightnessSelector {}
+                ThemeColor {}
+            }
+
 
             Text {
                 text: @tr("If you found the app useful, please support me here:");

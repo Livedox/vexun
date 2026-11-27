@@ -1,0 +1,139 @@
+import { ListView } from "std-widgets.slint";
+import { Colors } from "colors.slint";
+
+export struct LangOption {
+    code: string,
+    label: string,
+}
+
+export component LanguageSelector inherits Rectangle {
+    in property <[LangOption]> options: [
+        {code: "en", label: "English"},
+        {code: "ru", label: "Русский"},
+        {code: "ru", label: "Русский"},
+        {code: "ru", label: "Русский"},
+        {code: "ru", label: "Русский"},
+        {code: "ru", label: "Русский"},
+        {code: "ru", label: "Русский"},
+        {code: "ru", label: "Русский"},
+        {code: "ru", label: "Русский"},
+        {code: "ru", label: "Русский"},
+        {code: "ru", label: "Русский"},
+        {code: "ru", label: "Русский"},
+        {code: "ru", label: "Русский"},
+        {code: "ru", label: "Русский"},
+        {code: "ru", label: "Русский"},
+        {code: "ru", label: "Русский"},
+
+        {code: "ru", label: "Русский"},
+        {code: "ru", label: "Русский"},
+        {code: "ru", label: "Русский"},
+        
+    ];
+    in-out property <string> selected-code: "ru";
+    in-out property <string> selected-label: "Русский";
+    callback language-changed(string);
+
+    width: 200px;
+    height: 40px;
+    border-radius: 8px;
+    background: Colors.surface-container-low;
+    border-width: 1px;
+    border-color: Colors.outline;
+
+    Rectangle {
+        border-radius: parent.border-radius;
+        background: touch.pressed ? Colors.on-surface.with-alpha(0.12) :
+                    touch.has-hover ? Colors.on-surface.with-alpha(0.08) : transparent;
+    }
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 12px;
+        spacing: 8px;
+
+        Text {
+            text: root.selected-label;
+            color: Colors.on-surface;
+            font-size: 14px;
+            font-weight: 500;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+
+        Text {
+            text: "⬇";
+            color: Colors.on-surface-variant;
+            font-size: 14px;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            popup.show();
+        }
+    }
+
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height + 4px;
+        width: root.width;
+        height: Math.min(root.options.length * 40px + 8px, 240px);
+
+        Rectangle {
+            background: Colors.surface-container;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Colors.outline-variant;
+            clip: true;
+
+            ListView {
+                for option in root.options : Rectangle {
+                    property <bool> is-selected: option.code == root.selected-code;
+                    height: 40px;
+                    background: is-selected ? Colors.secondary-container : (
+                        item-touch.pressed ? Colors.on-surface.with-alpha(0.12) :
+                        item-touch.has-hover ? Colors.on-surface.with-alpha(0.08) : transparent
+                    );
+
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 8px;
+
+                        Text {
+                            text: option.label;
+                            color: is-selected ? Colors.on-secondary-container : Colors.on-surface;
+                            font-size: 14px;
+                            font-weight: is-selected ? 600 : 400;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+
+                        if is-selected : Text {
+                            text: "✓";
+                            color: Colors.on-secondary-container;
+                            font-size: 14px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    item-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.selected-code = option.code;
+                            root.selected-label = option.label;
+                            root.language-changed(option.code);
+                            popup.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

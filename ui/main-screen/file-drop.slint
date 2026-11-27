@@ -17,17 +17,6 @@ export component FileDropButton inherits Rectangle {
     border-color: root.is-dragging-over ? Colors.tertiary : (touch.has-hover ? Colors.secondary: Colors.tertiary-container);
     background: root.is-dragging-over ? Colors.tertiary-container : (touch.pressed ? Colors.tertiary : (touch.has-hover ? Colors.tertiary : Colors.tertiary-container));
 
-    drop := DropArea {
-        can-drop(event) => {
-            FileApi.can-drop-file(event.data) ? DragAction.copy : DragAction.none
-        }
-
-        dropped(event) => {
-            FileApi.handle-dropped-file(event.data);
-            return event.proposed-action;
-        }
-    }
-
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => {
@@ -39,7 +28,21 @@ export component FileDropButton inherits Rectangle {
         text: root.is-dragging-over ? "Drop" : "dd2";
         color: Colors.on-tertiary;
         wrap: word-wrap;
+        height: 17px;
         horizontal-alignment: center;
         width: parent.width - 24px;
+    }
+
+    drop := DropArea {
+        can-drop(event) => {
+            debug("can-drop");
+            FileApi.can-drop-file(event.data) ? DragAction.copy : DragAction.none
+        }
+
+        dropped(event) => {
+            debug("dropped");
+            FileApi.handle-dropped-file(event.data);
+            return event.proposed-action;
+        }
     }
 }

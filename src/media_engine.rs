@@ -59,6 +59,7 @@ pub struct SubtitleEvent {
 }
 
 
+#[derive(Debug, Clone)]
 pub enum PlayerCommand {
     Open {
         path: PathBuf,
@@ -72,7 +73,8 @@ pub enum PlayerCommand {
     SelectSubtitleTrack(Option<usize>),
     ResizeVideo(u32, u32),
     WakeUp,
-    Stop,
+    Shutdown,
+    Close,
 }
 
 pub enum PlayerEvent {
@@ -108,7 +110,7 @@ impl MediaPlayerHandler {
 
 impl Drop for MediaPlayerHandler {
     fn drop(&mut self) {
-        let _ = self.cmd_tx.send(PlayerCommand::Stop);
+        let _ = self.cmd_tx.send(PlayerCommand::Shutdown);
         if let Some(h) = Arc::get_mut(&mut self.join_handle).and_then(|o| o.take()) {
             let _ = h.join();
         }
@@ -124,7 +126,11 @@ pub struct MediaOutputs {
 pub struct MediaEngine;
 
 impl MediaEngine {
-    pub fn spawn(clock: MediaClock, prod: HeapProd<f32>) -> (MediaPlayerHandler, MediaOutputs) {
+    pub fn spawn(
+        clock: MediaClock,
+        prod: HeapProd<f32>,
+        bars_tx: flume::Sender<(i64, u64, Vec<f32>)>,
+    ) -> (MediaPlayerHandler, MediaOutputs) {
         let (cmd_tx, cmd_rx) = flume::unbounded();
         let (event_tx, event_rx) = flume::unbounded();
         let (video_out_tx, video_out_rx) = flume::bounded(2);
@@ -137,7 +143,7 @@ impl MediaEngine {
         let v_handle = thread::spawn(move || run_video_worker(v_rx, video_out_tx, v_clock));
 
         let a_clock = clock.clone();
-        let a_handle = thread::spawn(move || run_audio_worker(a_rx, prod, a_clock));
+        let a_handle = thread::spawn(move || run_audio_worker(a_rx, prod, bars_tx, a_clock));
 
         let d_clock = clock.clone();
         let join_handle = thread::spawn(move || {
@@ -342,8 +348,21 @@ impl Demuxer {
                 self.target_size = (w, h);
                 let _ = self.v_tx.send(VideoMsg::Resize(w, h));
             }
-            PlayerCommand::WakeUp => {}
-            PlayerCommand::Stop => return false,
+            PlayerCommand::WakeUp => {},
+            PlayerCommand::Close => {
+                self.ictx = None;
+                self.active_v = None;
+                self.active_a = None;
+                self.active_s = None;
+                self.sub_dec = None;
+
+                let _ = self.v_tx.send(VideoMsg::Flush);
+                let _ = self.a_tx.send(AudioMsg::Flush);
+                
+                self.clock.set_paused(true);
+                self.clock.reset(false);
+            }
+            PlayerCommand::Shutdown => return false,
         }
         true
     }

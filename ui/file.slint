@@ -2,55 +2,46 @@ import { FileType } from "file-type.slint";
 import { VerticalBox } from "std-widgets.slint";
 import { FileImage } from "tile.slint";
 import { Colors } from "colors.slint";
+import { FileData } from "file-data.slint";
 
 
-export struct FileData {
-    idx: int,
-    name: string,
-    path: string,
-    type: FileType,
-    icon: image,
-}
-
-
-export component FileDisplay inherits VerticalLayout {
+export component FileDisplay inherits HorizontalLayout {
     in property <FileData> file: {
         name: "Error",
         path: "C:/Error/Error",
         type: FileType.Other,
     };
 
-    vertical-stretch: 0;
+    padding-top: 10px;
 
-    VerticalLayout {
+    FileImage {
+        width: 160px;
+        height: 90px;
+        icon: file.icon;
+        type: file.type;
+    }
+
+    Rectangle {
+        background: Colors.tertiary;
+        height: 90px;
         vertical-stretch: 0;
-        FileImage {
-            width: 100%;
-            icon: file.icon;
-            type: file.type;
-        }
-    
-        Rectangle {
-            background: Colors.tertiary;
-            height: 100px;
+
+        VerticalLayout {
+            padding-left: 10px;
             vertical-stretch: 0;
 
-            VerticalLayout {
-                vertical-stretch: 0;
+            Text {
+                text: file.name;
+                color: Colors.on-tertiary;
+                font-size: 20px;
+                overflow: elide;
+            }
 
-                Text {
-                    text: file.name;
-                    color: Colors.on-tertiary;
-                    font-size: 20px;
-                    overflow: elide;
-                }
-    
-                Text {
-                    text: file.path;
-                    color: Colors.on-tertiary;
-                    font-size: 16px;
-                    overflow: elide;
-                }
+            Text {
+                text: file.path;
+                color: Colors.on-tertiary;
+                font-size: 16px;
+                overflow: elide;
             }
         }
     }

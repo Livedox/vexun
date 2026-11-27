@@ -1,0 +1,44 @@
+import { ThemeColorSwatch, ThemeColor } from "color-swatch.slint";
+import { AppState } from "../app-state.slint";
+
+
+struct Color {
+    color: color,
+    is-wallpaper: bool,
+    theme: ThemeColor,
+}
+
+export component ThemeColor inherits Rectangle {
+    property <[Color]> colors: [
+        {
+            color: rgb(224, 122, 95),
+            is-wallpaper: false,
+            theme: ThemeColor.Peach
+        },
+        {
+            color: rgb(76, 175, 125),
+            is-wallpaper: false,
+            theme: ThemeColor.Mint
+        },
+        {
+            color: rgb(91, 141, 239),
+            is-wallpaper: false,
+            theme: ThemeColor.Hydrangea
+        },
+        {
+            color: rgb(255, 255, 255),
+            is-wallpaper: true,
+            theme: ThemeColor.Wallpaper
+        },
+    ];
+
+    HorizontalLayout {
+        spacing: 10px;
+        
+        for obj in root.colors : ThemeColorSwatch {
+            swatch-color: obj.color;
+            is-wallpaper: obj.is-wallpaper;
+            selected: obj.theme == AppState.theme-color;
+        }
+    }
+}

@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use crate::audio::AudioEngine;
 use crate::media_clock::MediaClock;
-use crate::media_engine::utils::pts_to_us;
+use crate::media_engine::utils::{compute_bars, pts_to_us};
 use crate::media_engine::{MediaEngine, PlayerCommand};
 
 pub enum AudioMsg {
@@ -28,9 +28,11 @@ pub enum AudioMsg {
 pub fn run_audio_worker(
     rx: Receiver<AudioMsg>,
     mut prod: HeapProd<f32>,
+    bars_tx: flume::Sender<(i64, u64, Vec<f32>)>,
     clock: MediaClock
 ) {
-    let mut state: Option<(ffmpeg::decoder::Audio, SwrContext, ffmpeg::Rational)> = None;
+    let mut state: Option<(ffmpeg::decoder::Audio, SwrContext, ffmpeg::Rational, u32)> = None;
+    let mut bars_samples: Vec<f32> = Vec::with_capacity(4096);
     let mut raw = frame::Audio::empty();
     while let Ok(msg) = rx.recv() {match msg {
         AudioMsg::Open(params, tb, out_rate) => {
@@ -50,11 +52,12 @@ pub fn run_audio_worker(
                 ChannelLayout::STEREO,
                 out_rate,
             ) {
-                state = Some((dec, swr, tb));
+                bars_samples.clear();
+                state = Some((dec, swr, tb, out_rate));
             }
         }
         AudioMsg::Flush => {
-            if let Some((dec, swr, _)) = &mut state {
+            if let Some((dec, swr, _, _)) = &mut state {
                 dec.flush();
                 let mut dummy = frame::Audio::empty();
                 while swr.flush(&mut dummy).map(|m| m.is_some())
@@ -63,9 +66,9 @@ pub fn run_audio_worker(
         }
         AudioMsg::Packet(packet, genc) => {
             if genc != clock.current_generation() {continue;}
-            let Some((dec, swr, tb)) = &mut state else {continue;};
+            let Some((dec, swr, tb, out_rate)) = &mut state else {continue;};
             if dec.send_packet(&packet).is_err() {continue};
-            
+
             while dec.receive_frame(&mut raw).is_ok() {
                 if genc != clock.current_generation() {break;}
                 let raw_pts = raw.pts().or_else(|| raw.timestamp()).unwrap_or(0);
@@ -74,11 +77,29 @@ pub fn run_audio_worker(
 
                 let mut resampled = frame::Audio::empty();
                 let Ok(delay) = swr.run(&raw, &mut resampled) else {continue};
-                push_samples(&mut prod, &clock, &resampled, pts_us, genc);
+                push_samples(
+                    &mut bars_samples,
+                    &bars_tx,
+                    &mut prod,
+                    &clock,
+                    &resampled,
+                    *out_rate,
+                    pts_us,
+                    genc
+                );
                 if delay.is_none() {continue}
                 while let Ok(more) = swr.flush(&mut resampled) {
                     if resampled.samples() == 0 {break;}
-                    push_samples(&mut prod, &clock, &resampled, pts_us, genc);
+                    push_samples(
+                        &mut bars_samples,
+                        &bars_tx,
+                        &mut prod,
+                        &clock,
+                        &resampled,
+                        *out_rate,
+                        pts_us,
+                        genc
+                    );
                     if more.is_none() {break;}
                 }
             }
@@ -88,9 +109,12 @@ pub fn run_audio_worker(
 
 
 fn push_samples(
+    bars_samples: &mut Vec<f32>,
+    bars_tx: &flume::Sender<(i64, u64, Vec<f32>)>,
     prod: &mut HeapProd<f32>,
     clock: &MediaClock,
     resampled: &frame::Audio,
+    sample_rate: u32,
     pts_us: i64,
     genc: u64,
 ) {
@@ -103,6 +127,17 @@ fn push_samples(
         .chunks_exact(4)
         .map(|b| f32::from_ne_bytes([b[0], b[1], b[2], b[3]]))
         .collect();
+
+    for lr in samples.chunks_exact(2) {
+        bars_samples.push((lr[0] + lr[1]) * 0.5);
+    }
+
+    while bars_samples.len() >= 2048 {
+        let bars = compute_bars(&bars_samples[..2048], sample_rate, 32);
+        let _ = bars_tx.try_send((pts_us, clock.current_generation(), bars));
+        bars_samples.drain(..2048);
+    }
+
     clock.anchor_audio_pts(pts_us);
     let mut written = 0;
     while written < samples.len() {
