@@ -18,14 +18,17 @@ use directories::ProjectDirs;
 
 use crate::audio::AudioEngine;
 use crate::config::{Config, ConfigStore};
+use crate::file_model::FileModel;
 use crate::media_engine::{MediaEngine, PlayerCommand};
-use crate::file_walker::spawn_file_worker;
+use crate::file_walker::{FILE_SEARCH_CURRENTLY, spawn_file_worker};
 
 pub mod config;
 pub mod audio;
 pub mod media_clock;
 pub mod media_engine;
 pub mod file_walker;
+pub mod thumbnailer;
+pub mod file_model;
 
 
 slint::include_modules!();
@@ -116,14 +119,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config_store = Rc::new(RefCell::new(ConfigStore::load()));
     let current_file_index = Rc::new(RefCell::new(0i32));
 
-    #[cfg(target_os = "windows")]
-    unsafe {
-        use windows_sys::Win32::System::Ole::OleInitialize;
-        let _ = OleInitialize(std::ptr::null());
-    }
-
-
-
     let (producer, clock, audio) = AudioEngine::new();
     let (bars_tx, sound_bars_rx) = flume::bounded(64);
     let clock_clone = clock.clone();
@@ -132,8 +127,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     apply_config(&config_store.borrow().data, &ui);
 
     let paused = Rc::new(RefCell::new(false));
-    let paused_for_btn = Rc::clone(&paused);
-    let h = handler.clone();
+    let file_model = Rc::new(FileModel::new());
+
     let stop_file_browsing = Rc::new(RefCell::new(false));
     ui.global::<FileApi>().on_can_drop_file(|t| {
         let Ok(mut i) = t.file_paths() else {
@@ -147,8 +142,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         i.for_each(|f| println!("{:?}", f.to_str()));
     });
 
-    let files: Rc<VecModel<FileData>> = Rc::new(VecModel::from(vec![]));
-    let f0 = files.clone();
+    let f0 = file_model.clone();
     let ui_weak = ui.as_weak();
     let sfb = stop_file_browsing.clone();
     let h = handler.clone();
@@ -176,7 +170,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let cfi = current_file_index.clone();
     let ui_weak = ui.as_weak();
-    let f = files.clone();
+    let f = file_model.clone();
     let sample_rate = audio.sample_rate();
     let h = handler.clone();
     let mut bars_queue = Rc::new(RefCell::new(VecDeque::new()));
@@ -192,10 +186,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             match data.r#type {
                 FileType::Image => {
                     let s = data.path.as_str();
-                    state.set_current_image(
-                        Image::load_from_path(Path::new(s))
-                            .unwrap()
-                    );
+                    let p = Path::new(s);
+                    if let Ok(img) = Image::load_from_path(p) {
+                        state.set_current_image(img);
+                    } else {
+                        if let Ok(data) = std::fs::read(p) {
+                            if let Ok(img) = Image::load_from_data(&data, None) {
+                                state.set_current_image(img);
+                            }
+                        }
+                    }
                 },
                 FileType::Video => {
                     h.send(PlayerCommand::Open {
@@ -218,12 +218,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     
-    ui.set_files(ModelRc::from(files.clone()));
+    let model = ModelRc::new(file_model.clone());
+    ui.set_files(model);
+
     let ui_weak = ui.as_weak();
     let sfb = stop_file_browsing.clone();
+    let f = file_model.clone();
     let cs = config_store.clone();
     ui.global::<FileApi>().on_browse_file_clicked(move || {
-        let f1 = files.clone();
+        let f1 = f.clone();
         let ui1 = ui_weak.clone();
         let sfb0 = sfb.clone();
         let cs0 = cs.clone();
@@ -247,15 +250,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if slint::spawn_local(async move {
                     while let Ok(t) = rx.recv_async().await {
                         if *sfb1.borrow() {break};
-                        f2.push(
-                            FileData {
-                                icon: Image::default(),
-                                idx: 0,
-                                name: t.name.into(),
-                                path: t.path.into(),
-                                r#type: t.r#type,
-                            }
-                        );
+                        f2.push(t);
                     }
                 }).is_ok() {
                     if let Some(ui) = ui1.upgrade() {
@@ -274,6 +269,56 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     //     h.set_paused(*p);
     //     // h.set_paused(paused);
     // });
+    let state = ui.global::<AppState>();
+    let currently_hovered = Rc::new(RefCell::new(-1));
+    let ch = currently_hovered.clone();
+    let cfi = current_file_index.clone();
+    let ui_weak = ui.as_weak();
+    let sample_rate = audio.sample_rate();
+    let h = handler.clone();
+    let bq = bars_queue.clone();
+    let f = file_model.clone();
+    state.on_start_hover_file(move |idx| {
+        *ch.borrow_mut() = idx;
+        let Some(ui) = ui_weak.upgrade() else {return};
+        let state = ui.global::<AppState>();
+        *cfi.borrow_mut() = idx;
+        state.set_current_file_idx(idx);
+        h.send(PlayerCommand::Close);
+        bq.borrow_mut().clear();
+        if let Some(data) = f.row_data(*cfi.borrow() as usize) {
+            match data.r#type {
+                FileType::Video => {
+                    h.send(PlayerCommand::Open {
+                        path: data.path.as_str().into(),
+                        audio_only: false,
+                        target_video_size: (192, 108), 
+                        target_sample_rate: sample_rate as u32,
+                    }); 
+                },
+                FileType::Audio => {
+                    h.send(PlayerCommand::Open {
+                        path: data.path.as_str().into(),
+                        audio_only: true,
+                        target_video_size: (0, 0), 
+                        target_sample_rate: sample_rate as u32,
+                    }); 
+                }
+                _ => {},
+            }
+        }
+    });
+
+    let ch = currently_hovered.clone();
+    let h = handler.clone();
+    state.on_stop_hover_file(move |idx| {
+        let mut ch = ch.borrow_mut();
+        if *ch == idx {
+            *ch = -1;
+            h.send(PlayerCommand::Close);
+        }
+    });
+
 
     let ui_weak = ui.as_weak();
     let paused_for_timer = Rc::clone(&paused);
@@ -282,21 +327,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let bars_model = ModelRc::from(sounds_bars.clone());
     ui.global::<AppState>().set_sound_bars(bars_model.clone());
     
-
+    let files = file_model.clone();
     render_timer.start(
         TimerMode::Repeated,
         Duration::from_millis(16),
         move || {
             let Some(ui) = ui_weak.upgrade() else { return };
 
-            if *paused_for_timer.borrow() {
-                return;
-            }
+            files.update_icons();
 
             let mut queue = bars_queue.borrow_mut();
             while let Ok(item) = sound_bars_rx.try_recv() {
                 queue.push_back(item);
             }
+
+            let file = FILE_SEARCH_CURRENTLY.lock().unwrap().clone();
+            if let Some(file) = file {
+                ui.global::<AppState>().set_file_searched(file.into());
+            } else {
+                ui.global::<AppState>().set_file_searched("".into());
+            }
+
+            if *paused_for_timer.borrow() {
+                return;
+            }
+
             let now_us = clock.time_us();
 
             let mut current_bars = None;

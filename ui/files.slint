@@ -23,14 +23,29 @@ export component Files inherits Rectangle {
                 }
 
                 Text {
-                    text: AppState.current-file-idx + "/" + files.length;
+                    text: root.files[AppState.current-file-idx].name;
                     color: Colors.on-tertiary-container;
+                }
+
+                VerticalLayout {
+                    Text {
+                        text: AppState.current-file-idx + "/" + files.length;
+                        color: Colors.on-tertiary-container;
+                    }
+                    Text {
+                        text: AppState.file-searched;
+                        color: Colors.on-tertiary-container;
+                    }
                 }
             }
         }
         if AppState.files-view == FilesView.List : ListView {
-            for file in root.files : FileDisplay {
-                file: file;
+            for file[index] in root.files : Rectangle {
+                height: 118px;
+                FileDisplay {
+                    file: file;
+                    file-idx: index;
+                }
             }
         }
 

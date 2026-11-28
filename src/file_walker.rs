@@ -1,20 +1,18 @@
+use crate::file_model::FileEntry;
 use crate::{FileData, FileType};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
-#[derive(Debug, Clone)]
-pub struct FileDesc {
-    pub name: String,
-    pub path: String,
-    pub r#type: FileType,
-}
+
+pub static FILE_SEARCH_CURRENTLY: Mutex<Option<String>> = 
+    Mutex::new(None);
 
 pub fn spawn_file_worker(
     dirs: Vec<PathBuf>,
-) -> (std::thread::JoinHandle<()>, flume::Receiver<FileDesc>) {
+) -> (std::thread::JoinHandle<()>, flume::Receiver<FileEntry>) {
     let (tx, rx) = flume::unbounded();
-    
+    let mut searched_count = 0;
     (std::thread::spawn(move || {
         let skip_other_file = true;
 
@@ -28,9 +26,15 @@ pub fn spawn_file_worker(
                 if tx.is_disconnected() {
                     break 'outer;
                 }
-
+                searched_count += 1;
                 let Some(file_name) = file.file_name().to_str() else { continue };
                 let Some(file_path) = file.path().to_str() else { continue };
+
+                if searched_count > 10 {
+                    *FILE_SEARCH_CURRENTLY.lock().unwrap() = 
+                        Some(file_path.to_string());
+                    searched_count = 0
+                }
 
                 let file_type = if file_name.ends_with(".svg") {
                     FileType::Image
@@ -50,10 +54,14 @@ pub fn spawn_file_worker(
                     continue;
                 }
 
-                let data = FileDesc {
-                    name: file_name.into(),
-                    path: file_path.into(),
-                    r#type: file_type,
+                let name = String::from(file_name);
+                let lowercase_name = name.to_lowercase();
+                let path = String::from(file_path);
+                let data = FileEntry {
+                    name: name.into(),
+                    path: path.into(),
+                    file_type,
+                    lowercase_name,
                 };
 
                 if tx.send(data).is_err() {
@@ -61,5 +69,6 @@ pub fn spawn_file_worker(
                 }
             }
         }
+        *FILE_SEARCH_CURRENTLY.lock().unwrap() = None;
     }), rx)
 }

@@ -3,46 +3,92 @@ import { VerticalBox } from "std-widgets.slint";
 import { FileImage } from "tile.slint";
 import { Colors } from "colors.slint";
 import { FileData } from "file-data.slint";
+import { AppState } from "app-state.slint";
 
 
-export component FileDisplay inherits HorizontalLayout {
+export component FileDisplay inherits Rectangle {
     in property <FileData> file: {
         name: "Error",
         path: "C:/Error/Error",
         type: FileType.Other,
     };
+    in property <int> file-idx;
 
-    padding-top: 10px;
+    width: 100%;
+    height: 108px;
+    background: touch.has-hover ? Colors.tertiary : Colors.primary;
+    
+    HorizontalLayout {
+        if !touch.has-hover : FileImage {
+            width: 192px;
+            height: 108px;
+            icon: file.icon;
+            type: file.type;
+        }
 
-    FileImage {
-        width: 160px;
-        height: 90px;
-        icon: file.icon;
-        type: file.type;
-    }
+        if touch.has-hover && file.type == FileType.Audio : Rectangle {
+            background: Colors.surface;
+            width: 192px;
+            height: 108px;
+            HorizontalLayout {
+                alignment: space-around;
+                for bar in AppState.sound-bars : Rectangle {
+                    width: 3.125%;
+                    y: parent.height - self.height;
+                    height: 2px + bar * 88px;
+                    background: Colors.primary;
+                    animate height {
+                        duration: 50ms;
+                    }
+                }
+            }
+        }
 
-    Rectangle {
-        background: Colors.tertiary;
-        height: 90px;
-        vertical-stretch: 0;
+        if touch.has-hover && file.type == FileType.Video: Rectangle {
+            width: 192px;
+            height: 108px;
+            Image {
+                source: AppState.video-frame;
+                image-fit: contain;
+            }
+        }   
 
-        VerticalLayout {
-            padding-left: 10px;
+        Rectangle {
+            background: touch.has-hover ? Colors.tertiary : Colors.primary;
+            height: 108px;
             vertical-stretch: 0;
 
-            Text {
-                text: file.name;
-                color: Colors.on-tertiary;
-                font-size: 20px;
-                overflow: elide;
-            }
+            VerticalLayout {
+                padding-left: 10px;
+                vertical-stretch: 0;
 
-            Text {
-                text: file.path;
-                color: Colors.on-tertiary;
-                font-size: 16px;
-                overflow: elide;
+                Text {
+                    text: file.name;
+                    color: Colors.on-tertiary;
+                    font-size: 20px;
+                    overflow: elide;
+                }
+
+                Text {
+                    text: file.path;
+                    color: Colors.on-tertiary;
+                    font-size: 16px;
+                    overflow: elide;
+                }
             }
         }
     }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+
+        changed has-hover => {
+            if (self.has-hover) {
+                AppState.start-hover-file(file-idx);
+            } else {
+                AppState.stop-hover-file(file-idx);
+            }
+        }
+    }
+
 }

@@ -15,6 +15,9 @@ pub struct Config {
 
 impl Config {
     pub fn insert_recent(&mut self, s: String) {
+        if let Some(idx) = self.recent.iter().position(|el| el == &s) {
+            self.recent.remove(idx);
+        }
         self.recent.insert(0, s);
         if self.recent.len() > 15 {self.recent.pop();}
     }

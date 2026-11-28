@@ -26,12 +26,14 @@ export global AppState {
     ];
     in property <image> video-frame;
     in property <image> current-image;
-    in property <FilesView> files-view: FilesView.One;
+    in property <int> media-file-idx: 0;
+    in property <FilesView> files-view: FilesView.List;
     in-out property <int> current-file-idx: 0;
     in-out property <AppScreen> screen: AppScreen.Main;
     in-out property <[string]> recents;
     in property <ThemeColor> theme-color: ThemeColor.Peach;
     in property <ThemeMode> theme-mode: ThemeMode.System;
+    in property <string> file-searched;
 
     callback start-hover(int);
     callback end-hover(int);
@@ -40,4 +42,6 @@ export global AppState {
     callback change-screen(AppScreen);
     callback next-file();
     callback prev-file();
+    callback start-hover-file(int);
+    callback stop-hover-file(int);
 }
