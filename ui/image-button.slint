@@ -1,0 +1,26 @@
+export component ImageButton inherits Rectangle {
+    in property <image> icon;
+    in property <length> icon-size: 24px;
+    in property <brush> background-hover: #00000010;
+    in property <brush> background-pressed: #00000020;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    width: icon-size + root.padding * 2;
+    height: icon-size + root.padding * 2;
+    opacity: root.enabled ? 1.0 : 0.4;
+
+    Image {
+        width: root.icon-size;
+        height: root.icon-size;
+        source: root.icon;
+        image-fit: contain;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}

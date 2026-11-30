@@ -1,6 +1,7 @@
 import { ThemeColor } from "./setting/color-swatch.slint";
 import { ThemeMode } from "./setting/theme-mod.slint";
 import { LangOption } from "lang-option.slint";
+import { FilterMode, SortMode } from "types.slint";
 
 export enum AppScreen {
     Setting,
@@ -45,6 +46,15 @@ export global AppState {
     in property <[LangOption]> supported_langs;
     in property <string> active-lang-code: "en";
     in property <string> active-lang: "English";
+    in property <FilterMode> filter-mode: {
+        audio: true,
+        image: true,
+        animated-image: true,
+        video: true,
+    };
+    in property <SortMode> sort-mode: SortMode.None;
+    in property <string> filter-string;
+
 
     callback start-hover(int);
     callback end-hover(int);
@@ -60,6 +70,10 @@ export global AppState {
     callback set_theme_color(ThemeColor);
     callback set_theme_mode(ThemeMode);
     callback set_lang(string);
+
+    callback set_sort_mode(SortMode);
+    callback set_filter_mode(FilterMode);
+    callback set_filter_string(string);
 
     callback open-link(string);
 }

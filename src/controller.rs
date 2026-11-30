@@ -13,7 +13,7 @@ use crate::file_model::FileModel;
 use crate::file_walker::{FILE_SEARCH_CURRENTLY, spawn_file_worker};
 use crate::media_clock::MediaClock;
 use crate::media_engine::{MediaEngine, MediaOutputs, PlayerCommand, PlayerEvent};
-use crate::{AppScreen, AppState, Colors, FileType, FilesView, LangOption, MainWindow, ThemeColor, ThemeMode};
+use crate::{AppScreen, AppState, Colors, FileType, FilesView, FilterMode, LangOption, MainWindow, SortMode, ThemeColor, ThemeMode};
 
 
 #[inline]
@@ -424,5 +424,28 @@ impl AppController {
         let _ = config.save();
     }
 
+    pub fn set_sort_mode(&self, m: SortMode) {
+        let Some(ui) = self.ui.upgrade() else {return};
+        self.files.set_sort(m);
+        ui.global::<AppState>().set_sort_mode(m);
+        self.hovered_idx.set(-1);
+        self.player.send(PlayerCommand::Close);
+    }
+
+    pub fn set_filter_string(&self, s: SharedString) {
+        let Some(ui) = self.ui.upgrade() else {return};
+        self.files.set_filter(&s);
+        self.hovered_idx.set(-1);
+        self.player.send(PlayerCommand::Close);
+    }
+
+    pub fn set_filter_mode(&self, f: FilterMode) {
+        let Some(ui) = self.ui.upgrade() else {return};
+        self.files.set_filter_mode(f.clone());
+        ui.global::<AppState>().set_filter_mode(f);
+        self.hovered_idx.set(-1);
+        self.player.send(PlayerCommand::Close);
+    }
+    
 }
 

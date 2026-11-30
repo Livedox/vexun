@@ -72,6 +72,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     state.on_set_theme_color(bind!(app, |c| app.set_theme_color(c)));
     state.on_set_lang(bind!(app, |l| app.set_lang(l)));
     state.on_open_link(|link| {let _ = open::that(link.as_str());});
+    state.on_set_sort_mode(bind!(app, |m| app.set_sort_mode(m)));
+    state.on_set_filter_mode(bind!(app, |f| app.set_filter_mode(f)));
+    state.on_set_filter_string(bind!(app, |m| app.set_filter_string(m)));
 
     let render_timer = Timer::default();
     render_timer.start(

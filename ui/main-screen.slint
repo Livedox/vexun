@@ -1,33 +1,49 @@
 import { FileDropButton } from "main-screen/file-drop.slint";
-import { Button } from "std-widgets.slint";
+import { Button, ScrollView } from "std-widgets.slint";
 import { AppState, AppScreen } from "app-state.slint";
 import { Colors } from "colors.slint";
 import { LinkText } from "link-text.slint";
 import { M3Button, M3ButtonVariant } from "m3button.slint";
 
 export component MainScreen inherits Rectangle {
+    VerticalLayout {
+    padding-top: 30px;
+    spacing: 10px;
+
     HorizontalLayout {
         alignment: center;
-        VerticalLayout {
-            padding-top: 30px;
-            alignment: start;
-            spacing: 10px;
-            HorizontalLayout {
-                M3Button {
-                    text: @tr("Setting");
-                    clicked => {
-                        AppState.screen = AppScreen.Setting;
-                    }
-                    variant: M3ButtonVariant.tonal;
-                }
-                FileDropButton {}
-            }
+        spacing: 10px;
 
-            for recent in AppState.recents : LinkText {
-                text: recent;
-                font-size: 20px;
-                clicked => {AppState.open-recent(recent)}
+        M3Button {
+            text: @tr("Setting");
+            clicked => {
+                AppState.screen = AppScreen.Setting;
+            }
+            variant: M3ButtonVariant.tonal;
+        }
+        FileDropButton {}
+    }
+
+    ScrollView {
+        vertical-stretch: 1;
+        horizontal-scrollbar-policy: always-off;
+        HorizontalLayout {
+            alignment: center;
+
+            VerticalLayout {
+                alignment: start;
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 6px;
+                
+                for recent in AppState.recents : LinkText {
+                    text: recent;
+                    font-size: 20px;
+                    
+                    clicked => { AppState.open-recent(recent); }
+                }
             }
         }
-    }   
+    }
+}
 }

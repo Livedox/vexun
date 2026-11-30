@@ -1,6 +1,6 @@
 use slint::{Image, Model, ModelNotify, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
 use lru::LruCache;
-use crate::{FileData, FileType, thumbnailer::{PreviewPosition, ThumbnailData, ThumbnailRequest, Thumbnailer}};
+use crate::{FileData, FileType, FilterMode, SortMode, thumbnailer::{PreviewPosition, ThumbnailData, ThumbnailRequest, Thumbnailer}};
 use rapidhash::{HashSetExt, RapidHashSet, fast::RandomState};
 use std::{cell::RefCell, num::NonZeroUsize, path::PathBuf, rc::Rc};
 
@@ -10,12 +10,6 @@ pub enum FilePreview {
     Audio(ModelRc<f32>),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SortMode {
-    None,
-    NameAsc,
-    NameDesc,
-}
 
 #[derive(Debug, Clone)]
 pub struct FileEntry {
@@ -31,6 +25,7 @@ pub struct FileModel {
     indices: RefCell<Vec<i32>>,
     sort: RefCell<SortMode>,
     filter: RefCell<Option<String>>,
+    filter_mode: RefCell<FilterMode>,
 
     thumbnailer: Thumbnailer,
     img_cache: RefCell<LruCache<String, FilePreview, RandomState>>,
@@ -46,6 +41,12 @@ impl FileModel {
             indices: RefCell::new(vec![]),
             sort: RefCell::new(SortMode::None),
             filter: RefCell::new(None),
+            filter_mode: RefCell::new(FilterMode {
+                audio: true,
+                video: true,
+                animated_image: true,
+                image: true,
+            }),
             img_cache: RefCell::new(LruCache::with_hasher(
                 NonZeroUsize::new(200).unwrap(), RandomState::new())),
             requested: RefCell::new(RapidHashSet::new()),
@@ -56,14 +57,13 @@ impl FileModel {
 
     pub fn push(&self, val: FileEntry) {
         let sort = *self.sort.borrow();
-        let filter = self.filter.borrow();
 
         let mut files = self.files.borrow_mut();
         let idx = files.len();
         files.push(val);
         drop(files);
 
-        if sort == SortMode::None && filter.is_none() {
+        if sort == SortMode::None && !self.is_filter() {
             let mut indices = self.indices.borrow_mut();
             let changed_row = indices.len();
             indices.push(idx as i32);
@@ -73,13 +73,46 @@ impl FileModel {
         }
     }
 
+    pub fn set_filter_mode(&self, f: FilterMode) {
+        *self.filter_mode.borrow_mut() = f;
+        self.recalculate_indices();
+    }
+
+    pub fn set_filter(&self, s: &str) {
+        if s == "" {
+            *self.filter.borrow_mut() = None;
+        } else {
+            *self.filter.borrow_mut() = Some(s.to_string());
+        }
+        self.recalculate_indices();
+    }
+
+    pub fn set_sort(&self, s: SortMode) {
+        *self.sort.borrow_mut() = s;
+        self.recalculate_indices();
+    }
+
+    pub fn is_type(t: FileType, f: &FilterMode) -> bool {
+        t == FileType::Image && f.image ||
+        t == FileType::Audio && f.audio ||
+        t == FileType::Video && f.video
+    }
+
+    pub fn is_filter(&self) -> bool {
+        let m = self.filter_mode.borrow();
+        self.filter.borrow().is_some() || 
+            !m.animated_image || !m.image || !m.audio || !m.video
+    }
+
     pub fn recalculate_indices(&self) {
         let files = self.files.borrow();
         let filter = self.filter.borrow();
+        let mode = self.filter_mode.borrow();
         let sort = *self.sort.borrow();
         let mut indices: Vec<i32> = files.iter().enumerate()
             .filter(|(_, file)| {
-                if let Some(filter) = filter.as_ref() {
+                let is_type = Self::is_type(file.file_type, &mode);
+                is_type && if let Some(filter) = filter.as_ref() {
                     file.lowercase_name.contains(filter)
                 } else {
                     true

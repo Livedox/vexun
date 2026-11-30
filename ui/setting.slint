@@ -6,6 +6,7 @@ import { LanguageSelector } from "language-selector.slint";
 import { BrightnessSelector } from "setting/brightness-selector.slint";
 import { ThemeColor } from "setting/choose-theme-color.slint";
 import { ScrollView } from "std-widgets.slint";
+import { License } from "license.slint";
 
 export component Setting inherits Rectangle {
     property <bool> license;
@@ -98,14 +99,25 @@ export component Setting inherits Rectangle {
     
     
     if license : Rectangle {
-        LinkText {
-            text: @tr("<- Back");
-            text-color: Colors.on-surface;
-            font-size: 20px;
-            clicked => {license = !license};
-        }
-        ScrollView {
-            
+        VerticalLayout {
+            padding: 16px;
+            spacing: 12px;
+
+            LinkText {
+                text: @tr("<- Back");
+                text-color: Colors.on-surface;
+                font-size: 20px;
+                clicked => { license = !license; }
+            }
+
+            ScrollView {
+                vertical-scrollbar-policy: always-on;
+                VerticalLayout {
+                    padding-right: 16px;
+
+                    License {color: Colors.on-surface;}
+                }
+            }
         }
     }
 }
