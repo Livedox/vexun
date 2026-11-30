@@ -1,0 +1,69 @@
+#: ui/main-screen.slint:17
+msgctxt "MainScreen"
+msgid "Setting"
+msgstr "Настройки"
+
+#: ui/setting/brightness-selector.slint:14
+msgctxt "BrightnessSelector"
+msgid "Light"
+msgstr "Светлая"
+
+#: ui/setting/brightness-selector.slint:15
+msgctxt "BrightnessSelector"
+msgid "Dark"
+msgstr "Тёмная"
+
+#: ui/setting/brightness-selector.slint:16
+msgctxt "BrightnessSelector"
+msgid "System"
+msgstr "Системная"
+
+#: ui/setting/choose-theme-color.slint:17
+msgctxt "ThemeColor"
+msgid "Peach"
+msgstr "Персик"
+
+#: ui/setting/choose-theme-color.slint:23
+msgctxt "ThemeColor"
+msgid "Mint"
+msgstr "Мята"
+
+#: ui/setting/choose-theme-color.slint:29
+msgctxt "ThemeColor"
+msgid "Hydrangea"
+msgstr "Гортензия"
+
+#: ui/setting/choose-theme-color.slint:35
+msgctxt "ThemeColor"
+msgid "From desktop wallpapers"
+msgstr "Из обоев рабочего стола"
+
+#: ui/setting.slint:16
+msgctxt "Setting"
+msgid "Back"
+msgstr "Назад"
+
+#: ui/setting.slint:29
+msgctxt "Setting"
+msgid "If you found the app useful, please support me here:"
+msgstr "Если приложение оказалось вам полезным, поддержите меня здесь:"
+
+#: ui/setting.slint:48
+msgctxt "Setting"
+msgid "Licensed under the GNU GPLv3 [View License]"
+msgstr "Лицензировано под GNU GPLv3 [Просмотреть лицензию]"
+
+#: ui/setting.slint:53
+msgctxt "Setting"
+msgid "Uses FFmpeg libraries (GPLv3)"
+msgstr "Использует библиотеки FFmpeg (GPLv3)"
+
+#: ui/setting.slint:60
+msgctxt "Setting"
+msgid "Source code: "
+msgstr "Исходный код: "
+
+#: ui/setting.slint:72
+msgctxt "Setting"
+msgid "Download: "
+msgstr "Скачать: "

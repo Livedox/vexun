@@ -53,6 +53,7 @@ pub struct MediaMetadata {
 
 #[derive(Debug, Clone)]
 pub struct SubtitleEvent {
+    pub id: i32,
     pub start_us: i64,
     pub end_us: i64,
     pub text: String,
@@ -62,6 +63,7 @@ pub struct SubtitleEvent {
 #[derive(Debug, Clone)]
 pub enum PlayerCommand {
     Open {
+        id: i32,
         path: PathBuf,
         audio_only: bool,
         target_video_size: (u32, u32),
@@ -129,7 +131,7 @@ impl MediaEngine {
     pub fn spawn(
         clock: MediaClock,
         prod: HeapProd<f32>,
-        bars_tx: flume::Sender<(i64, u64, Vec<f32>)>,
+        bars_tx: flume::Sender<(i32, i64, u64, Vec<f32>)>,
     ) -> (MediaPlayerHandler, MediaOutputs) {
         let (cmd_tx, cmd_rx) = flume::unbounded();
         let (event_tx, event_rx) = flume::unbounded();
@@ -148,6 +150,7 @@ impl MediaEngine {
         let d_clock = clock.clone();
         let join_handle = thread::spawn(move || {
             Demuxer {
+                id: -1,
                 cmd_rx,
                 event_tx,
                 sub_tx,
@@ -202,6 +205,7 @@ struct Demuxer {
     target_size: (u32, u32),
     target_rate: u32,
     eof: bool,
+    id: i32,
 }
 
 
@@ -304,11 +308,13 @@ impl Demuxer {
     fn handle_cmd(&mut self, cmd: PlayerCommand) -> bool {
         match cmd {
             PlayerCommand::Open {
+                id,
                 path,
                 audio_only,
                 target_video_size,
                 target_sample_rate,
             } => {
+                self.id = id;
                 self.audio_only = audio_only;
                 self.target_size = target_video_size;
                 self.target_rate = target_sample_rate;
@@ -463,6 +469,7 @@ impl Demuxer {
         if let (Some(ictx), Some(idx)) = (&self.ictx, self.active_v) {
             if let Some(s) = ictx.stream(idx) {
                 let _ = self.v_tx.send(VideoMsg::Open(
+                    self.id,
                     s.parameters(),
                     s.time_base(),
                     self.target_size.0,
@@ -477,6 +484,7 @@ impl Demuxer {
         if let (Some(ictx), Some(idx)) = (&self.ictx, self.active_a) {
             if let Some(s) = ictx.stream(idx) {
                 let _ = self.a_tx.send(AudioMsg::Open(
+                    self.id,
                     s.parameters(),
                     s.time_base(),
                     self.target_rate,
@@ -515,6 +523,7 @@ impl Demuxer {
                     _ => continue,
                 };
                 let _ = self.sub_tx.try_send(SubtitleEvent {
+                    id: self.id,
                     start_us,
                     end_us: start_us + dur_us,
                     text,

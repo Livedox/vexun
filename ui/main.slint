@@ -6,10 +6,12 @@ import { FileType } from "file-type.slint";
 import { FileData } from "file-data.slint";
 import { MainScreen } from "main-screen.slint";
 import { Setting } from "setting.slint";
-import { ThemeMode } from "./setting/brightness-selector.slint";
+import { ThemeMode } from "./setting/theme-mod.slint";
 import { ThemeColor } from "./setting/color-swatch.slint";
 import { FileApi } from "./main-screen/file-drop.slint";
 import { Files } from "files.slint";
+import { LangOption } from "lang-option.slint";
+
 
 export {
     AppState,
@@ -19,6 +21,7 @@ export {
     ThemeMode,
     ThemeColor,
     FileApi,
+    LangOption,
 }
 
 export component MainWindow inherits Window {
@@ -29,37 +32,22 @@ export component MainWindow inherits Window {
 
     in-out property <image> video-frame;
     in-out property <bool> is-playing: true;
-    in-out property <[FileData]> files: [
-        {
-            name: "Error",
-            path: "C:/Error/Error",
-            type: FileType.Other,
-        },
-        {
-            name: "Error",
-            path: "C:/Error/Error",
-            type: FileType.Other,
-        },
-        {
-            name: "Error",
-            path: "C:/Error/Error",
-            type: FileType.Other,
-        },
-        {
-            name: "Errorcccccccccccccccccccccccccccccccccccc",
-            path: "C:/Error/Error",
-            type: FileType.Other,
-        },
-        {
-            name: "Error",
-            path: "C:/Error/Error",
-            type: FileType.Other,
-        },
-    ];
-    
-    callback toggle-play();
+    in-out property <[FileData]> files;
+    in-out property <bool> is-fullscreen: false;
+    full-screen: root.is-fullscreen;
 
-    
+    forward-focus: key-handler;
+
+    key-handler := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.F11) {
+                root.is-fullscreen = !root.is-fullscreen;
+                return accept;
+            }
+            return reject;
+        }
+    }
+
 
     if AppState.screen == AppScreen.Main : MainScreen {}
     if AppState.screen == AppScreen.Setting : Setting {}
@@ -67,16 +55,4 @@ export component MainWindow inherits Window {
         files: root.files;
     }
 
-    // ScrollView {
-    //     width: 100%;
-    //     height: 100%;
-    //     horizontal-scrollbar-policy: always-off;
-
-    //     VerticalLayout {
-    //         for file in root.files : FileDisplay {
-    //             file: file;
-    //             width: 100px;
-    //         }
-    //     }
-    // }
 }

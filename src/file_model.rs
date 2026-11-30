@@ -1,8 +1,14 @@
-use slint::{Image, Model, ModelNotify, Rgba8Pixel, SharedPixelBuffer, SharedString};
+use slint::{Image, Model, ModelNotify, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
 use lru::LruCache;
-use crate::{FileData, FileType, thumbnailer::{PreviewPosition, ThumbnailRequest, Thumbnailer}};
+use crate::{FileData, FileType, thumbnailer::{PreviewPosition, ThumbnailData, ThumbnailRequest, Thumbnailer}};
 use rapidhash::{HashSetExt, RapidHashSet, fast::RandomState};
-use std::{cell::RefCell, num::NonZeroUsize, path::PathBuf};
+use std::{cell::RefCell, num::NonZeroUsize, path::PathBuf, rc::Rc};
+
+#[derive(Debug, Clone)]
+pub enum FilePreview {
+    Image(Image),
+    Audio(ModelRc<f32>),
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SortMode {
@@ -13,6 +19,7 @@ pub enum SortMode {
 
 #[derive(Debug, Clone)]
 pub struct FileEntry {
+    pub id: i32,
     pub name: SharedString,
     pub lowercase_name: String,
     pub path: SharedString,
@@ -26,7 +33,7 @@ pub struct FileModel {
     filter: RefCell<Option<String>>,
 
     thumbnailer: Thumbnailer,
-    img_cache: RefCell<LruCache<String, Image, RandomState>>,
+    img_cache: RefCell<LruCache<String, FilePreview, RandomState>>,
     requested: RefCell<RapidHashSet<String>>,
 
     notify: ModelNotify,
@@ -103,15 +110,42 @@ impl FileModel {
 
     pub fn update_icons(&self) {
         while let Ok(res) = self.thumbnailer.res_rx.try_recv() {
-            let files = self.files.borrow();
-            let Some(file) = files.get(res.id as usize)
-                else {continue};
-
-            let mut buf = SharedPixelBuffer::<Rgba8Pixel>::new(res.width, res.height);
-            buf.make_mut_bytes().copy_from_slice(&res.rgba);
-            let mut images = self.img_cache.borrow_mut();
-            images.put(file.path.as_str().to_string(), Image::from_rgba8(buf));
-            self.notify.reset();
+            if let ThumbnailData::Image { width, height, rgba } = res.data {
+                let files = self.files.borrow();
+                let Some(file) = files.get(res.id as usize)
+                    else {continue};
+    
+                let mut buf = SharedPixelBuffer::<Rgba8Pixel>::new(width, height);
+                buf.make_mut_bytes().copy_from_slice(&rgba);
+                let mut images = self.img_cache.borrow_mut();
+                images.put(
+                    file.path.as_str().to_string(),
+                    FilePreview::Image(Image::from_rgba8(buf))
+                );
+                self.notify.reset();
+            } else if let ThumbnailData::Svg { path } = res.data {
+                let files = self.files.borrow();
+                let Some(file) = files.get(res.id as usize)
+                    else {continue};
+                let Ok(img) = Image::load_from_path(&path)
+                    else {continue};
+                let mut images = self.img_cache.borrow_mut();
+                images.put(
+                    file.path.as_str().to_string(),
+                    FilePreview::Image(img)
+                );
+                self.notify.reset();
+            } else if let ThumbnailData::Audio { bars } = res.data {
+                let files = self.files.borrow();
+                let Some(file) = files.get(res.id as usize)
+                    else {continue};
+                let mut images = self.img_cache.borrow_mut();
+                images.put(
+                    file.path.as_str().to_string(),
+                    FilePreview::Audio(Rc::new(VecModel::from(bars)).into())
+                );
+                self.notify.reset();
+            }
         }
     }
 
@@ -140,11 +174,11 @@ impl Model for FileModel {
         let files = self.files.borrow();
         let file = files.get(*idx as usize)?;
 
-        let icon = if let Some(icon) = self.img_cache.borrow_mut()
+        let preview = if let Some(p) = self.img_cache.borrow_mut()
             .get(file.path.as_str())
             .cloned()
         {
-            icon
+            p
         } else {
             let path = file.path.as_str().to_string();
             let mut requested = self.requested.borrow_mut();
@@ -158,15 +192,22 @@ impl Model for FileModel {
                     requested.insert(path);
                 }
             }
-            Image::default()
+            FilePreview::Image(Image::default())
+        };
+
+        let (icon, bars, has_audio_preview) = match preview {
+            FilePreview::Audio(bars) => (Image::default(), bars, true),
+            FilePreview::Image(img) => (img, ModelRc::<f32>::default(), false),
         };
 
         Some(FileData {
             icon,
-            idx: *idx,
+            id: file.id,
             name: file.name.clone(),
             path: file.path.clone(),
             r#type: file.file_type, 
+            audio_bars: bars,
+            has_audio_preview,
         })
     }
 

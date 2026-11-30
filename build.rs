@@ -1,4 +1,25 @@
+use std::fs;
+use std::path::Path;
+
+fn has_translations(dir: &str) -> bool {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return false;
+    };
+    entries.flatten().any(|entry| {
+        entry
+            .path()
+            .join("LC_MESSAGES")
+            .join("vexun.po")
+            .is_file()
+    })
+}
+
 fn main() {
-    slint_build::compile("ui/main.slint")
-        .expect("Slint build failed");
+    let mut config = slint_build::CompilerConfiguration::new();
+
+    if Path::new("translations").exists() && has_translations("translations") {
+        config = config.with_bundled_translations("translations");
+    }
+
+    slint_build::compile_with_config("ui/main.slint", config).unwrap();
 }

@@ -20,76 +20,113 @@ use crate::media_engine::utils::{compute_bars, pts_to_us};
 use crate::media_engine::{MediaEngine, PlayerCommand};
 
 pub enum AudioMsg {
-    Open(ffmpeg::codec::Parameters, ffmpeg::Rational, u32),
+    Open(i32, ffmpeg::codec::Parameters, ffmpeg::Rational, u32),
     Packet(ffmpeg::Packet, u64),
     Flush,
 }
 
+
 pub fn run_audio_worker(
     rx: Receiver<AudioMsg>,
     mut prod: HeapProd<f32>,
-    bars_tx: flume::Sender<(i64, u64, Vec<f32>)>,
-    clock: MediaClock
+    bars_tx: flume::Sender<(i32, i64, u64, Vec<f32>)>,
+    clock: MediaClock,
 ) {
-    let mut state: Option<(ffmpeg::decoder::Audio, SwrContext, ffmpeg::Rational, u32)> = None;
+    let mut state: Option<(
+        ffmpeg::decoder::Audio,
+        Option<SwrContext>,
+        ffmpeg::Rational,
+        u32,
+        i64,
+    )> = None;
+
     let mut bars_samples: Vec<f32> = Vec::with_capacity(4096);
     let mut raw = frame::Audio::empty();
-    while let Ok(msg) = rx.recv() {match msg {
-        AudioMsg::Open(params, tb, out_rate) => {
-            let Ok(ctx) = ffmpeg::codec::context::Context::from_parameters(params) else {continue;};
-            let Ok(dec) = ctx.decoder().audio() else {continue;};
+    let mut id = -1;
 
-            let layout = if dec.channel_layout().is_empty() {
-                ChannelLayout::default(dec.channels() as i32)
-            } else {
-                dec.channel_layout()
-            };
-            if let Ok(swr) = SwrContext::get(
-                dec.format(),
-                layout,
-                dec.rate(),
-                Sample::F32(SampleType::Packed),
-                ChannelLayout::STEREO,
-                out_rate,
-            ) {
+    while let Ok(msg) = rx.recv() {
+        match msg {
+            AudioMsg::Open(new_id, params, tb, out_rate) => {
+                let Ok(ctx) = ffmpeg::codec::context::Context::from_parameters(params) else {
+                    continue;
+                };
+                let Ok(dec) = ctx.decoder().audio() else {
+                    continue;
+                };
+                id = new_id;
                 bars_samples.clear();
-                state = Some((dec, swr, tb, out_rate));
+                state = Some((dec, None, tb, out_rate, 0));
             }
-        }
-        AudioMsg::Flush => {
-            if let Some((dec, swr, _, _)) = &mut state {
-                dec.flush();
-                let mut dummy = frame::Audio::empty();
-                while swr.flush(&mut dummy).map(|m| m.is_some())
-                    .unwrap_or(false) {}
+            AudioMsg::Flush => {
+                if let Some((dec, swr_opt, _, _, synthetic_pts_us)) = &mut state {
+                    dec.flush();
+                    *synthetic_pts_us = clock.seek_target_us();
+                    if let Some(swr) = swr_opt {
+                        let mut dummy = frame::Audio::empty();
+                        while swr.flush(&mut dummy).map(|m| m.is_some()).unwrap_or(false) {}
+                    }
+                }
             }
-        }
-        AudioMsg::Packet(packet, genc) => {
-            if genc != clock.current_generation() {continue;}
-            let Some((dec, swr, tb, out_rate)) = &mut state else {continue;};
-            if dec.send_packet(&packet).is_err() {continue};
+            AudioMsg::Packet(packet, genc) => {
+                if genc != clock.current_generation() {
+                    continue;
+                }
+                let Some((dec, swr_opt, tb, out_rate, synthetic_pts_us)) = &mut state else {
+                    continue;
+                };
+                if dec.send_packet(&packet).is_err() {
+                    continue;
+                }
 
-            while dec.receive_frame(&mut raw).is_ok() {
-                if genc != clock.current_generation() {break;}
-                let raw_pts = raw.pts().or_else(|| raw.timestamp()).unwrap_or(0);
-                let pts_us = pts_to_us(raw_pts, *tb);
-                if pts_us < clock.seek_target_us() {continue;}
+                while dec.receive_frame(&mut raw).is_ok() {
+                    if genc != clock.current_generation() {
+                        break;
+                    }
 
-                let mut resampled = frame::Audio::empty();
-                let Ok(delay) = swr.run(&raw, &mut resampled) else {continue};
-                push_samples(
-                    &mut bars_samples,
-                    &bars_tx,
-                    &mut prod,
-                    &clock,
-                    &resampled,
-                    *out_rate,
-                    pts_us,
-                    genc
-                );
-                if delay.is_none() {continue}
-                while let Ok(more) = swr.flush(&mut resampled) {
-                    if resampled.samples() == 0 {break;}
+                    let norm_layout = if raw.channel_layout().is_empty() {
+                        ChannelLayout::default(raw.channels() as i32)
+                    } else {
+                        raw.channel_layout()
+                    };
+                    raw.set_channel_layout(norm_layout);
+
+                    if swr_opt.is_none() {
+                        match SwrContext::get(
+                            raw.format(),
+                            norm_layout,
+                            raw.rate(),
+                            Sample::F32(SampleType::Packed),
+                            ChannelLayout::STEREO,
+                            *out_rate,
+                        ) {
+                            Ok(s) => *swr_opt = Some(s),
+                            Err(_) => continue,
+                        }
+                    }
+                    let swr = swr_opt.as_mut().unwrap();
+
+                    let pts_us = match raw.pts().or_else(|| raw.timestamp()) {
+                        Some(p) => {
+                            let t = pts_to_us(p, *tb);
+                            *synthetic_pts_us = t;
+                            t
+                        }
+                        None => {
+                            let t = *synthetic_pts_us;
+                            *synthetic_pts_us +=
+                                (raw.samples() as i64 * 1_000_000) / (raw.rate().max(1) as i64);
+                            t
+                        }
+                    };
+
+                    if pts_us < clock.seek_target_us() {
+                        continue;
+                    }
+
+                    let mut resampled = frame::Audio::empty();
+                    let Ok(delay) = swr.run(&raw, &mut resampled) else {
+                        continue;
+                    };
                     push_samples(
                         &mut bars_samples,
                         &bars_tx,
@@ -98,25 +135,48 @@ pub fn run_audio_worker(
                         &resampled,
                         *out_rate,
                         pts_us,
-                        genc
+                        genc,
+                        id,
                     );
-                    if more.is_none() {break;}
+                    if delay.is_none() {
+                        continue;
+                    }
+                    while let Ok(more) = swr.flush(&mut resampled) {
+                        if resampled.samples() == 0 {
+                            break;
+                        }
+                        push_samples(
+                            &mut bars_samples,
+                            &bars_tx,
+                            &mut prod,
+                            &clock,
+                            &resampled,
+                            *out_rate,
+                            pts_us,
+                            genc,
+                            id,
+                        );
+                        if more.is_none() {
+                            break;
+                        }
+                    }
                 }
             }
         }
-    }}
+    }
 }
 
 
 fn push_samples(
     bars_samples: &mut Vec<f32>,
-    bars_tx: &flume::Sender<(i64, u64, Vec<f32>)>,
+    bars_tx: &flume::Sender<(i32, i64, u64, Vec<f32>)>,
     prod: &mut HeapProd<f32>,
     clock: &MediaClock,
     resampled: &frame::Audio,
     sample_rate: u32,
     pts_us: i64,
     genc: u64,
+    id: i32,
 ) {
     let count = resampled.samples();
     if count == 0 || genc != clock.current_generation() {
@@ -134,7 +194,7 @@ fn push_samples(
 
     while bars_samples.len() >= 2048 {
         let bars = compute_bars(&bars_samples[..2048], sample_rate, 32);
-        let _ = bars_tx.try_send((pts_us, clock.current_generation(), bars));
+        let _ = bars_tx.try_send((id, pts_us, clock.current_generation(), bars));
         bars_samples.drain(..2048);
     }
 

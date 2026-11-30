@@ -1,11 +1,11 @@
 import { ThemeColorSwatch, ThemeColor } from "color-swatch.slint";
 import { AppState } from "../app-state.slint";
 
-
 struct Color {
     color: color,
     is-wallpaper: bool,
     theme: ThemeColor,
+    tooltip: string,
 }
 
 export component ThemeColor inherits Rectangle {
@@ -13,22 +13,26 @@ export component ThemeColor inherits Rectangle {
         {
             color: rgb(224, 122, 95),
             is-wallpaper: false,
-            theme: ThemeColor.Peach
+            theme: ThemeColor.Peach,
+            tooltip: @tr("Peach"),
         },
         {
             color: rgb(76, 175, 125),
             is-wallpaper: false,
-            theme: ThemeColor.Mint
+            theme: ThemeColor.Mint,
+            tooltip: @tr("Mint"),
         },
         {
             color: rgb(91, 141, 239),
             is-wallpaper: false,
-            theme: ThemeColor.Hydrangea
+            theme: ThemeColor.Hydrangea,
+            tooltip: @tr("Hydrangea"),
         },
         {
             color: rgb(255, 255, 255),
             is-wallpaper: true,
-            theme: ThemeColor.Wallpaper
+            theme: ThemeColor.Wallpaper,
+            tooltip: @tr("From desktop wallpapers"),
         },
     ];
 
@@ -39,6 +43,7 @@ export component ThemeColor inherits Rectangle {
             swatch-color: obj.color;
             is-wallpaper: obj.is-wallpaper;
             selected: obj.theme == AppState.theme-color;
+            clicked => {AppState.set_theme_color(obj.theme)}
         }
     }
 }

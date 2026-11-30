@@ -4,6 +4,7 @@ export component LinkText inherits Rectangle {
     in property <string> text: "Press";
     in property <color> text-color: Colors.on-surface;
     in property <length> font-size: 14px;
+    in property <TextOverflow> overflow: clip;
     callback clicked <=> touch.clicked;
 
     width: label.width;
@@ -13,6 +14,7 @@ export component LinkText inherits Rectangle {
         text: root.text;
         color: touch.pressed ? root.text-color.darker(0.3) : root.text-color;
         font-size: root.font-size;
+        overflow: root.overflow;
     }
 
     Rectangle {

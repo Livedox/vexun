@@ -4,12 +4,18 @@ use serde::{Deserialize, Serialize};
 use crate::config::theme::Theme;
 use std::path::PathBuf;
 
+pub const SUPPORTED_LANGS: [(&'static str, &'static str); 2] = [
+    ("en", "English"),
+    ("ru", "Русский"),
+];
+
 pub mod theme;
 
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
     pub theme: Theme,
+    pub lang: String,
     pub recent: Vec<String>,
 }
 
@@ -20,6 +26,22 @@ impl Config {
         }
         self.recent.insert(0, s);
         if self.recent.len() > 15 {self.recent.pop();}
+    }
+
+    pub fn set_lang(&mut self, lang: &str) {
+        self.lang = lang.to_string();
+    }
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        let locale = sys_locale::get_locale().unwrap_or_default();
+        let lang = locale.split(['-', '_']).next().unwrap_or("");
+        Self {
+            theme: Default::default(),
+            lang: lang.to_string(),
+            recent: Default::default()
+        }
     }
 }
 

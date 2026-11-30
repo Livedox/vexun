@@ -43,8 +43,6 @@ impl AudioEngine {
         let media_clock = MediaClock::new(sample_rate as u32, channels as u32);
         let clock = media_clock.clone();
 
-        println!("{:?}", supported_config);
-
         let sample_format = supported_config.sample_format();
         let config = supported_config.into();
         let stream = device.build_output_stream(

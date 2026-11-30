@@ -20,6 +20,7 @@ use crate::media_engine::utils::{pts_to_us, strip_stride};
 use crate::media_engine::{MediaEngine, PlayerCommand};
 
 pub struct DecodedVideoFrame {
+    pub id: i32,
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
@@ -27,7 +28,7 @@ pub struct DecodedVideoFrame {
 }
 
 pub enum VideoMsg {
-    Open(ffmpeg::codec::Parameters, ffmpeg::Rational, u32, u32),
+    Open(i32, ffmpeg::codec::Parameters, ffmpeg::Rational, u32, u32),
     Packet(ffmpeg::Packet, u64),
     Resize(u32, u32),
     Flush,
@@ -41,9 +42,11 @@ pub fn run_video_worker(
 ) {
     let mut state: Option<(ffmpeg::decoder::Video, SwsContext, ffmpeg::Rational)> = None;
     let mut raw = frame::Video::empty();
+    let mut id = -1;
 
     while let Ok(msg) = rx.recv() {match msg {
-        VideoMsg::Open(params, tb, req_w, req_h) => {
+        VideoMsg::Open(new_id, params, tb, req_w, req_h) => {
+            id = new_id;
             let Ok(mut ctx) = ffmpeg::codec::context::Context::from_parameters(params) else {continue;};
             ctx.set_threading(ffmpeg::threading::Config {
                 kind: ffmpeg::threading::Type::Frame,
@@ -134,6 +137,7 @@ pub fn run_video_worker(
                 let mut rgba_frame = frame::Video::empty();
                 if scaler.run(&raw, &mut rgba_frame).is_ok() {
                     let frame_msg = DecodedVideoFrame {
+                        id,
                         width: rgba_frame.width(),
                         height: rgba_frame.height(),
                         rgba: strip_stride(&rgba_frame),

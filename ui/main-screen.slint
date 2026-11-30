@@ -26,6 +26,7 @@ export component MainScreen inherits Rectangle {
             for recent in AppState.recents : LinkText {
                 text: recent;
                 font-size: 20px;
+                clicked => {AppState.open-recent(recent)}
             }
         }
     }   

@@ -1,9 +1,10 @@
 use crate::file_model::FileEntry;
 use crate::{FileData, FileType};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex};
 
+pub static ID: AtomicI32 = AtomicI32::new(0);
 
 pub static FILE_SEARCH_CURRENTLY: Mutex<Option<String>> = 
     Mutex::new(None);
@@ -58,6 +59,7 @@ pub fn spawn_file_worker(
                 let lowercase_name = name.to_lowercase();
                 let path = String::from(file_path);
                 let data = FileEntry {
+                    id: ID.fetch_add(1, Ordering::Relaxed),
                     name: name.into(),
                     path: path.into(),
                     file_type,

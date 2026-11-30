@@ -11,7 +11,7 @@ export component BigFileDisplay inherits Rectangle {
     };
 
     if file.type == FileType.Image : Image {
-        source: AppState.current-image;
+        source: AppState.image;
         width: 100%;
         height: 100%;
         image-fit: contain;
@@ -26,7 +26,7 @@ export component BigFileDisplay inherits Rectangle {
 
     if file.type == FileType.Audio : HorizontalLayout {
         alignment: space-around;
-        for bar in AppState.sound-bars : Rectangle {
+        for bar in AppState.audio-bars : Rectangle {
             width: 3.0%;
             height: bar * 100px;
             background: Colors.primary;

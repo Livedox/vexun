@@ -4,6 +4,7 @@ import { FileImage } from "tile.slint";
 import { Colors } from "colors.slint";
 import { FileData } from "file-data.slint";
 import { AppState } from "app-state.slint";
+import { LinkText } from "link-text.slint";
 
 
 export component FileDisplay inherits Rectangle {
@@ -14,25 +15,41 @@ export component FileDisplay inherits Rectangle {
     };
     in property <int> file-idx;
 
+    property <bool> has-image: touch.has-hover && 
+        file.type == FileType.Image && file.id == AppState.image-id;
+    property <bool> has-audio: touch.has-hover && 
+        file.type == FileType.Audio && file.id == AppState.audio-id;
+    property <bool> has-video: touch.has-hover &&
+        file.type == FileType.Video && file.id == AppState.video-id;
+
+    property <bool> detailed-preview: has-image|| has-audio || has-video;
+    property <bool> has-small-audio: file.has-audio-preview && !detailed-preview;
+    property <bool> has-preview: !has-small-audio && !detailed-preview;
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+
+        changed has-hover => {
+            if (self.has-hover) {
+                AppState.start-hover-file(file-idx);
+            } else {
+                AppState.stop-hover-file(file-idx);
+            }
+        }
+    }
+
     width: 100%;
     height: 108px;
     background: touch.has-hover ? Colors.tertiary : Colors.primary;
     
     HorizontalLayout {
-        if !touch.has-hover : FileImage {
-            width: 192px;
-            height: 108px;
-            icon: file.icon;
-            type: file.type;
-        }
-
-        if touch.has-hover && file.type == FileType.Audio : Rectangle {
+        if has-small-audio : Rectangle {
             background: Colors.surface;
             width: 192px;
             height: 108px;
             HorizontalLayout {
                 alignment: space-around;
-                for bar in AppState.sound-bars : Rectangle {
+                for bar in file.audio-bars : Rectangle {
                     width: 3.125%;
                     y: parent.height - self.height;
                     height: 2px + bar * 88px;
@@ -44,7 +61,43 @@ export component FileDisplay inherits Rectangle {
             }
         }
 
-        if touch.has-hover && file.type == FileType.Video: Rectangle {
+        if has-preview : FileImage {
+            width: 192px;
+            height: 108px;
+            icon: file.icon;
+            type: file.type;
+        }
+
+        if has-image: Rectangle {
+            width: 192px;
+            height: 108px;
+            Image {
+                width: 100%;
+                height: 100%;
+                source: AppState.image;
+                image-fit: contain;
+            }
+        }
+
+        if has-audio : Rectangle {
+            background: Colors.surface;
+            width: 192px;
+            height: 108px;
+            HorizontalLayout {
+                alignment: space-around;
+                for bar in AppState.audio-bars : Rectangle {
+                    width: 3.125%;
+                    y: parent.height - self.height;
+                    height: 2px + bar * 88px;
+                    background: Colors.primary;
+                    animate height {
+                        duration: 50ms;
+                    }
+                }
+            }
+        }
+
+        if has-video: Rectangle {
             width: 192px;
             height: 108px;
             Image {
@@ -62,11 +115,12 @@ export component FileDisplay inherits Rectangle {
                 padding-left: 10px;
                 vertical-stretch: 0;
 
-                Text {
+                LinkText {
                     text: file.name;
-                    color: Colors.on-tertiary;
+                    text-color: Colors.on-tertiary;
                     font-size: 20px;
                     overflow: elide;
+                    clicked => {AppState.view-file(file-idx)}
                 }
 
                 Text {
@@ -79,16 +133,6 @@ export component FileDisplay inherits Rectangle {
         }
     }
 
-    touch := TouchArea {
-        mouse-cursor: pointer;
-
-        changed has-hover => {
-            if (self.has-hover) {
-                AppState.start-hover-file(file-idx);
-            } else {
-                AppState.stop-hover-file(file-idx);
-            }
-        }
-    }
+    
 
 }
