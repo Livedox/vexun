@@ -1,0 +1,311 @@
+import { Button, VerticalBox, HorizontalBox } from "std-widgets.slint";
+import { Colors } from "colors.slint";
+import { TrackInfo } from "types.slint";
+import { IconButton, ImageButton } from "image-button.slint";
+import { Sound } from "sound.slint";
+import { Slider } from "slider.slint";
+import { Colors } from "colors.slint";
+
+
+global TimeUtils {
+    pure public function pad2(n: int) -> string {
+        return n < 10 ? "0" + n : "" + n;
+    }
+
+    pure function format-hms(total-sec: int) -> string {
+        return pad2(Math.floor(total-sec / 3600)) + ":"
+            + pad2(Math.floor(Math.mod(total-sec, 3600) / 60)) + ":"
+            + pad2(Math.mod(total-sec, 60));
+    }
+
+    pure public function format-time(ms: int) -> string {
+        return ms < 0 ? "00:00:00" : format-hms(Math.floor(ms / 1000));
+    }
+}
+
+
+
+component Timeline inherits Rectangle {
+    in property <int> position-ms: 0;
+    in property <int> duration-ms: 0;
+    in property <int> buffered-ms: 0;
+    in-out property <bool> is-enabled: true;
+    in property <bool> compact: false;
+
+    callback seek(int);
+
+    in-out property <int> drag-position-ms: -1;
+
+    height: root.compact ? 20px : 28px;
+
+    Slider {
+        width: parent.width;
+        height: parent.height;
+        max: root.duration-ms;
+        value: root.position-ms;
+        buffered: root.buffered-ms;
+        enabled: root.is-enabled && root.duration-ms > 0;
+
+        track-height: root.compact ? 2px : 4px;
+        thumb-size: root.compact ? 0px : 14px;
+        thumb-border-width: root.compact ? 0px : 2px;
+        show-thumb-shadow: !root.compact;
+        hit-height: root.compact ? 20px : 28px;
+
+        drag-started() => {}
+        changed(ms) => { root.drag-position-ms = ms; root.seek(ms); }
+        drag-finished(ms) => { root.drag-position-ms = -1; }
+    }
+}
+
+component TrackMenu inherits Rectangle {
+    in property <[TrackInfo]> tracks: [];
+    in property <int> current-id: -1;
+    in property <string> title: "";
+
+    callback selected(int);
+
+    width: 240px;
+    height: layout.preferred-height;
+    background: Colors.surface-container-high;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Colors.outline-variant;
+    drop-shadow-blur: 12px;
+    drop-shadow-color: #30000000;
+
+    layout := VerticalLayout {
+        padding: 8px;
+        spacing: 2px;
+
+        Text {
+            text: root.title;
+            color: Colors.on-surface-variant;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        for track in root.tracks: Rectangle {
+            height: 36px;
+            border-radius: 8px;
+            background: track.id == root.current-id
+                ? Colors.secondary-container
+                : (item-ta.has-hover ? Colors.surface-container-highest : transparent);
+
+            item-ta := TouchArea {
+                clicked => { root.selected(track.id); }
+            }
+
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 8px;
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    Text {
+                        text: track.id == root.current-id ? "✓" : "";
+                        color: Colors.on-secondary-container;
+                        font-size: 14px;
+                        width: 16px;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: track.title;
+                        color: track.id == root.current-id
+                            ? Colors.on-secondary-container
+                            : Colors.on-surface;
+                        font-size: 14px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+
+                Text {
+                    text: track.lang;
+                    color: Colors.on-surface-variant;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+export component PlayerControls inherits Rectangle {
+    in property <int> position-ms: 0;
+    in property <int> duration-ms: 0;
+    in property <int> buffered-ms: 0;
+
+    in property <bool> playing: false;
+    in property <int> volume: 80;
+    in property <bool> muted: false;
+
+    in property <[TrackInfo]> audio-tracks: [];
+    in property <int> current-audio-id: -1;
+    in property <[TrackInfo]> subtitle-tracks: [];
+    in property <int> current-subtitle-id: -1;
+
+    callback seek(int);
+    callback play-pause();
+    callback skip-backward();
+    callback skip-forward();
+    callback set-volume(int);
+    callback toggle-mute();
+    callback select-audio-track(int);
+    callback select-subtitle-track(int);
+
+    in-out property <bool> audio-menu-open: false;
+    in-out property <bool> sub-menu-open: false;
+
+    height: 110px;
+    background: Colors.surface-container-low;
+
+
+    VerticalLayout {
+        padding: 8px;
+        spacing: 4px;
+
+        HorizontalLayout {
+            spacing: 10px;
+
+            Text {
+                text: TimeUtils.format-time(root.position-ms);
+                color: Colors.on-surface-variant;
+                font-size: 12px;
+                font-family: "monospace";
+                vertical-alignment: center;
+            }
+
+            Timeline {
+                horizontal-stretch: 1;
+                position-ms: root.position-ms;
+                duration-ms: root.duration-ms;
+                buffered-ms: root.buffered-ms;
+                is-enabled: root.duration-ms > 0;
+                seek(ms) => { root.seek(ms); }
+            }
+
+            Text {
+                text: TimeUtils.format-time(root.duration-ms);
+                color: Colors.on-surface-variant;
+                font-size: 12px;
+                font-family: "monospace";
+                vertical-alignment: center;
+            }
+        }
+
+
+        HorizontalLayout {
+            spacing: 6px;
+
+            ImageButton {
+                icon: @image-url("../assets/skip-backward.svg");
+                colorize: Colors.primary;
+                clicked => { root.skip-backward(); }
+            }
+
+            Rectangle {
+                width: 40px;
+                height: 40px;
+
+                ImageButton {
+                    icon: root.playing ?
+                        @image-url("../assets/play.svg") :
+                        @image-url("../assets/pause.svg");
+                    colorize: Colors.primary;
+                    clicked => { root.play-pause(); }
+                }
+            }
+
+            ImageButton {
+                icon: @image-url("../assets/skip-forward.svg");
+                colorize: Colors.primary;
+                clicked => { root.skip-forward(); }
+            }
+
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+
+
+            Sound {
+                volume: root.volume;
+                muted: root.muted;
+                set-volume(v) => {root.set-volume(v)}
+                toggle-mute => {root.toggle-mute()}
+            }
+            
+
+            Rectangle {
+                width: 8px;
+            }
+
+
+            Rectangle {
+                width: 36px;
+                height: 36px;
+                border-radius: 8px;
+                background: root.audio-menu-open
+                    ? Colors.secondary-container
+                    : (h.hovered ? Colors.surface-container-high : transparent);
+
+                h := ImageButton {
+                    icon: @image-url("../assets/headphones.svg");
+                    colorize: Colors.primary;
+                    clicked => {
+                        root.audio-menu-open = !root.audio-menu-open;
+                        root.sub-menu-open = false;
+                    }
+                }
+
+                
+                if root.audio-menu-open: TrackMenu {
+                    x: parent.width - self.width;
+                    y: -self.height - 8px;
+                    title: @tr("Audio track");
+                    tracks: root.audio-tracks;
+                    current-id: root.current-audio-id;
+                    selected(id) => {
+                        root.select-audio-track(id);
+                        root.audio-menu-open = false;
+                    }
+                }
+            }
+
+
+            Rectangle {
+                width: 36px;
+                height: 36px;
+                border-radius: 8px;
+                background: root.sub-menu-open
+                    ? Colors.secondary-container
+                    : (s.hovered ? Colors.surface-container-high : transparent);
+
+                s := ImageButton {
+                    icon: @image-url("../assets/subtitles.svg");
+                    colorize: Colors.primary;
+                    clicked => {
+                        root.sub-menu-open = !root.sub-menu-open;
+                        root.audio-menu-open = false;
+                    }
+                }
+
+                if root.sub-menu-open: TrackMenu {
+                    x: parent.width - self.width;
+                    y: -self.height - 8px;
+                    title: @tr("Subtitles");
+                    tracks: root.subtitle-tracks;
+                    current-id: root.current-subtitle-id;
+                    selected(id) => {
+                        root.select-subtitle-track(id);
+                        root.sub-menu-open = false;
+                    }
+                }
+            }
+        }
+    }
+}

@@ -11,7 +11,10 @@ thiserror = "1"
 cpal = "0.18.2"
 ringbuf = "0.6.0"
 windows-sys = "0.61.2"
+# ffmpeg-next = { version = "9.1.0", features  = ["codec","format","software-resampling","software-scaling","static"] }
+
 ffmpeg-next = "9.1.0"
+
 flume = "0.12.0"
 walkdir = "2"
 infer = "0.22.0"
@@ -36,5 +39,8 @@ slint-build = { version = "1.19.1", features = ["image-default-formats"] }
 opt-level = 1
 
 [profile.release]
+opt-level = 3
 codegen-units = 1
-lto = true
+lto = "fat"
+strip = true
+panic = "abort"

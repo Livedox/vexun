@@ -1,0 +1,125 @@
+import { Colors } from "colors.slint";
+
+export component Slider inherits Rectangle {
+    in property <int> value: 0;
+    in property <int> max: 100;
+    in property <int> buffered: -1;
+    in property <bool> enabled: true;
+
+    in property <length> track-height: 4px;
+    in property <length> thumb-size: 14px;
+    in property <length> hit-height: 28px;
+    in property <color> track-color: Colors.surface-container-highest;
+    in property <color> buffer-color: Colors.surface-variant;
+    in property <color> fill-color: Colors.primary;
+    in property <color> thumb-color: Colors.primary;
+    in property <color> thumb-border-color: Colors.surface;
+    in property <length> thumb-border-width: 2px;
+    in property <bool> show-thumb-shadow: true;
+
+    in property <bool> live-update: true;
+
+    callback changed(int);
+    callback drag-started();
+    callback drag-finished(int);
+
+
+    in-out property <int> drag-value: -1;
+    private property <int> shown:
+        drag-value >= 0 ? drag-value : value;
+
+
+    function clamp(v: int) -> int {
+        let hi = max > 0 ? max : 0;
+        return Math.max(0, Math.min(hi, v));
+    }
+
+    function value-from-x(px: length, w: length) -> int {
+        if (max <= 0 || w <= 0px) { return 0; }
+        let r = Math.max(0.0, Math.min(1.0, px / w));
+        return Math.floor(r * max);
+    }
+
+    function fill-ratio() -> float {
+        return max > 0 ? Math.min(1.0, shown * 1.0 / max) : 0.0;
+    }
+
+    width: 100px;
+    height: hit-height;
+
+
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: root.track-height;
+        width: parent.width;
+        border-radius: self.height / 2;
+        background: root.track-color;
+        clip: true;
+
+
+        if root.buffered >= 0 && root.max > 0 : Rectangle {
+            x: 0px;
+            width: Math.min(1.0, root.buffered * 1.0 / root.max) * parent.width;
+            height: parent.height;
+            background: root.buffer-color;
+            border-radius: parent.border-radius;
+        }
+
+
+        Rectangle {
+            x: 0px;
+            width: root.fill-ratio() * parent.width;
+            height: parent.height;
+            background: root.fill-color;
+            border-radius: parent.border-radius;
+        }
+    }
+
+
+    if root.thumb-size > 0px : Rectangle {
+        x: root.fill-ratio() * (parent.width - self.width);
+        y: (parent.height - self.height) / 2;
+        width: root.thumb-size;
+        height: root.thumb-size;
+        border-radius: root.thumb-size / 2;
+        background: root.thumb-color;
+        border-width: root.thumb-border-width;
+        border-color: root.thumb-border-color;
+        drop-shadow-blur: root.show-thumb-shadow ? 3px : 0px;
+        drop-shadow-color: root.show-thumb-shadow ? #20000000 : transparent;
+    }
+
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+
+        clicked => {
+            if (!root.enabled || root.max <= 0) { return; }
+            let v = root.value-from-x(self.mouse-x, self.width);
+            root.drag-value = v;
+            if (root.live-update) { root.changed(v); }
+            root.drag-finished(v);
+            root.drag-value = -1;
+        }
+
+        moved => {
+            if (!self.pressed || !root.enabled || root.max <= 0) { return; }
+            if (root.drag-value < 0) {
+                root.drag-started();
+            }
+            let v = root.value-from-x(self.mouse-x, self.width);
+            root.drag-value = v;
+            if (root.live-update) { root.changed(v); }
+        }
+
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.up && root.drag-value >= 0) {
+                let v = root.drag-value;
+                root.drag-value = -1;
+                if (!root.live-update) { root.changed(v); }
+                root.drag-finished(v);
+            }
+        }
+    }
+}

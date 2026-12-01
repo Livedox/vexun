@@ -1,3 +1,4 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -75,6 +76,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     state.on_set_sort_mode(bind!(app, |m| app.set_sort_mode(m)));
     state.on_set_filter_mode(bind!(app, |f| app.set_filter_mode(f)));
     state.on_set_filter_string(bind!(app, |m| app.set_filter_string(m)));
+
+    state.on_seek(bind!(app, |t| app.seek(t)));
+    state.on_play_pause(bind!(app, || app.play_pause()));
+    state.on_skip_backward(bind!(app, || app.skip_backward()));
+    state.on_skip_forward(bind!(app, || app.skip_forward()));
+    state.on_set_volume(bind!(app, |v| app.set_volume(v)));
+    state.on_toggle_mute(bind!(app, || app.toggle_mute()));
+    state.on_select_audio_track(
+        bind!(app, |t| app.select_audio_track(t)));
+    state.on_select_subtitle_track(
+        bind!(app, |t| app.select_subtitle_track(t)));
+    state.on_change_file_view(
+        bind!(app, |v| app.change_file_view(v)));
+    state.on_copy(bind!(app, |id| app.copy(id, false)));
+    state.on_fast_copy(bind!(app, |id| app.copy(id, true)));
+
 
     let render_timer = Timer::default();
     render_timer.start(

@@ -1,9 +1,13 @@
+import { Colors } from "colors.slint";
+
 export component ImageButton inherits Rectangle {
     in property <image> icon;
     in property <length> icon-size: 24px;
-    in property <brush> background-hover: #00000010;
-    in property <brush> background-pressed: #00000020;
+    in property <brush> colorize;
     in property <bool> enabled: true;
+
+    out property <bool> hovered: touch.has-hover;
+
     callback clicked();
 
     width: icon-size + root.padding * 2;
@@ -17,10 +21,39 @@ export component ImageButton inherits Rectangle {
         image-fit: contain;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
+        colorize: root.colorize;
     }
 
     touch := TouchArea {
         enabled: root.enabled;
         clicked => { root.clicked(); }
+    }
+}
+
+
+export component IconButton inherits Rectangle {
+    in property <string> icon: "";
+    in property <color> fg: Colors.on-surface;
+    in property <length> icon-size: 20px;
+    in-out property <bool> is-enabled: true;
+    callback clicked();
+
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: touch.has-hover && root.is-enabled ? Colors.surface-container-high : transparent;
+    opacity: root.is-enabled ? 1.0 : 0.4;
+
+    touch := TouchArea {
+        enabled: root.is-enabled;
+        clicked => { if (root.is-enabled) { root.clicked(); } }
+    }
+
+    Text {
+        text: root.icon;
+        color: root.fg;
+        font-size: root.icon-size;
+        horizontal-alignment: center;
+        vertical-alignment: center;
     }
 }

@@ -8,10 +8,10 @@ export component FileImage inherits Rectangle {
     in property <FileType> type: Other;
     in property <image> icon;
     in property <image> backup-icon:
-        type == FileType.Image ? @image-url("../assets/image_preview.svg") :
-        type == FileType.Video ? @image-url("../assets/video_preview.svg") :
-        type == FileType.Audio ? @image-url("../assets/audio_preview.svg") :
-            @image-url("../assets/other_preview.svg");
+        type == FileType.Image ? @image-url("../assets/image-preview.svg") :
+        type == FileType.Video ? @image-url("../assets/video-preview.svg") :
+        type == FileType.Audio ? @image-url("../assets/audio-preview.svg") :
+            @image-url("../assets/other-preview.svg");
 
 
     if icon.width > 0: Image {

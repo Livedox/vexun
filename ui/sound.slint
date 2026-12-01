@@ -1,0 +1,52 @@
+import { IconButton, ImageButton } from "image-button.slint";
+import { Colors } from "colors.slint";
+import { Slider } from "slider.slint";
+
+export component Sound inherits HorizontalLayout {
+    in property <int> volume: 80;
+    in property <bool> muted: false;
+
+    in property <bool> compact: false;
+
+    callback set-volume(int);
+    callback toggle-mute();
+
+    private property <int> shown-volume: muted ? 0 : volume;
+
+
+    ImageButton {
+        icon: root.muted || root.volume == 0 ? @image-url("../assets/volume-mute.svg")
+            : root.volume < 30 ? @image-url("../assets/volume-low.svg")
+            : root.volume < 70 ? @image-url("../assets/volume-medium.svg")
+            : @image-url("../assets/volume-high.svg");
+        colorize: Colors.primary;
+        clicked => {root.toggle-mute()}
+    }
+
+    Rectangle {width: 12px;}
+
+    Slider {
+        width: root.compact ? 80px : 100px;
+        value: root.shown-volume;
+        track-height: root.compact ? 2px : 4px;
+        thumb-size: root.compact ? 0px : 12px;
+        thumb-border-width: root.compact ? 0px : 0px;
+        show-thumb-shadow: false;
+        hit-height: root.compact ? 20px : 24px;
+        buffered: -1;
+
+        changed(v) => {
+            root.set-volume(v);
+            if (root.muted && v > 0) { root.toggle-mute(); }
+        }
+    }
+
+    if !root.compact : Text {
+        text: root.shown-volume + "%";
+        color: Colors.on-surface-variant;
+        font-size: 11px;
+        width: 36px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+}

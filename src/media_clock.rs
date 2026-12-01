@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -19,8 +19,8 @@ pub struct MediaClock {
     seek_target_us: Arc<AtomicI64>,
     paused: Arc<AtomicBool>,
     flush_audio: Arc<AtomicBool>,
-    sample_rate: u32,
-    channels: u32,
+    sample_rate: Arc<AtomicU32>,
+    channels: Arc<AtomicU32>,
 }
 
 impl MediaClock {
@@ -30,8 +30,8 @@ impl MediaClock {
             base_pts_us: Arc::new(AtomicI64::new(-1)),
             samples_played: Arc::new(AtomicU64::new(0)),
             flush_audio: Arc::new(AtomicBool::new(false)),
-            sample_rate,
-            channels,
+            sample_rate: Arc::new(AtomicU32::new(sample_rate)),
+            channels: Arc::new(AtomicU32::new(channels)),
             wall: Arc::new(Mutex::new(WallClockState {
                 anchor_instant: Instant::now(),
                 anchor_pts_us: 0,
@@ -42,6 +42,28 @@ impl MediaClock {
             seek_target_us: Arc::new(AtomicI64::new(0)),
             paused: Arc::new(AtomicBool::new(false)),
         }
+    }
+
+    pub fn update_audio_format(&self, new_sample_rate: u32, new_channels: u32) {
+        let old_sr = self.sample_rate.load(Ordering::Relaxed);
+        let old_ch = self.channels.load(Ordering::Relaxed);
+
+        if old_sr == new_sample_rate && old_ch == new_channels {
+            return;
+        }
+
+        let base = self.base_pts_us.load(Ordering::SeqCst);
+        if base >= 0 {
+            let played = self.samples_played.swap(0, Ordering::SeqCst) as i128;
+            let old_divisor = (old_sr.max(1) as i128) * (old_ch.max(1) as i128);
+            let current_pts = base + ((played * 1_000_000) / old_divisor) as i64;
+            
+            self.base_pts_us.store(current_pts, Ordering::SeqCst);
+        }
+
+        self.sample_rate.store(new_sample_rate, Ordering::SeqCst);
+        self.channels.store(new_channels, Ordering::SeqCst);
+        self.flush_audio.store(true, Ordering::SeqCst);
     }
 
     pub fn reset(&self, has_audio: bool) {
@@ -125,16 +147,17 @@ impl MediaClock {
         if self.has_audio.load(Ordering::Relaxed) {
             let base = self.base_pts_us.load(Ordering::Relaxed);
             if base < 0 {
-                return -1;
+                return self.seek_target_us.load(Ordering::Relaxed);
             }
             let played = self.samples_played.load(Ordering::Relaxed) as i128;
-            let divisor = (self.sample_rate as i128) * (self.channels as i128);
-            return base + ((played * 1_000_000) / divisor) as i64;
+            let sr = self.sample_rate.load(Ordering::Relaxed).max(1) as i128;
+            let ch = self.channels.load(Ordering::Relaxed).max(1) as i128;
+            return base + ((played * 1_000_000) / (sr * ch)) as i64;
         }
 
         let w = self.wall.lock().unwrap();
         if !w.started {
-            return -1;
+            return self.seek_target_us.load(Ordering::Relaxed);
         }
         if self.is_paused() {
             w.paused_at_us

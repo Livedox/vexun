@@ -55,6 +55,14 @@ impl FileModel {
         }
     }
 
+    pub fn get_name_path(
+        &self, idx: usize
+    ) -> Option<(SharedString, SharedString)> {
+        let files = self.files.borrow();
+        let file = files.get(idx)?;
+        Some((file.name.clone(), file.path.clone()))
+    }
+
     pub fn push(&self, val: FileEntry) {
         let sort = *self.sort.borrow();
 

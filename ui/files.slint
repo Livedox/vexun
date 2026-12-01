@@ -7,9 +7,42 @@ import { BigFileDisplay } from "big-file.slint";
 import { FileData } from "file-data.slint";
 import { ImageButton } from "image-button.slint";
 import { SortMode, FilterMode } from "types.slint";
+import { LinkText } from "link-text.slint";
+
+
+export component FileList inherits Rectangle {
+    in property <[FileData]> files;
+    property <int> scroll: AppState.scroll-to-index;
+
+    init => {
+        if (root.scroll >= 0 && root.scroll < root.files.length) {
+            list.ensure-row-visible(root.scroll, ScrollBehavior.instant);
+            AppState.scroll-to-index = -1;
+        }
+    }
+
+    changed scroll => {
+        if (scroll >= 0 && scroll < root.files.length) {
+            list.ensure-row-visible(scroll, ScrollBehavior.instant);
+            AppState.scroll-to-index = -1;
+        }
+    }
+
+    list := ListView {
+        vertical-stretch: 1;
+        for file[index] in root.files : Rectangle {
+            height: 118px;
+            FileDisplay {
+                file: file;
+                file-idx: index;
+            }
+        }
+    }
+}
 
 export component Files inherits Rectangle {
     in property <[FileData]> files;
+    property <bool> is-filter: false;
 
     VerticalLayout {
         hotbar := Rectangle {
@@ -18,9 +51,17 @@ export component Files inherits Rectangle {
             z: 2.0;
 
             HorizontalLayout {
-                Button {
-                    text: "Change Screen";
-                    clicked => { AppState.change-screen(AppScreen.Main); }
+                LinkText {
+                    text: @tr("Back");
+                    text-color: Colors.primary;
+                    clicked => { 
+                        if AppState.files-view == FilesView.List {
+                            AppState.change-screen(AppScreen.Main);
+                        }
+                        if AppState.files-view == FilesView.One {
+                            AppState.change-file-view(FilesView.List);
+                        }
+                    }
                 }
                 Text {
                     text: root.files[AppState.current-file-idx].name;
@@ -36,19 +77,16 @@ export component Files inherits Rectangle {
                         color: Colors.on-tertiary-container;
                     }
                 }
-                Button { text: "F"; }
+                ImageButton {
+                    icon: @image-url("../assets/filter.svg");
+                    colorize: Colors.primary;
+                    clicked => {is-filter = !is-filter}
+                }
             }
         }
 
-        if AppState.files-view == FilesView.List : ListView {
-            vertical-stretch: 1;
-            for file[index] in root.files : Rectangle {
-                height: 118px;
-                FileDisplay {
-                    file: file;
-                    file-idx: index;
-                }
-            }
+        if AppState.files-view == FilesView.List : FileList {
+            files: root.files;
         }
 
         if AppState.files-view == FilesView.One : Rectangle {
@@ -87,9 +125,9 @@ export component Files inherits Rectangle {
         }
     }
 
-    right-panel := Rectangle {
+    if is-filter : right-panel := Rectangle {
         x: parent.width - self.width;
-        y: hotbar.height;
+        y: hotbar.height - 2px;
         z: 2.0;  
         width: right-layout.preferred-width;
         height: right-layout.preferred-height;
@@ -100,41 +138,28 @@ export component Files inherits Rectangle {
             padding: 8px;
             spacing: 6px;
             HorizontalLayout {
-                LineEdit {
-                    placeholder-text: "name...";
-                    width: 180px;
-                }
-                Image {
-                    source: @image-url("../assets/copy_fast.svg");
-                    width: 26px;
-                    height: 26px;
-                }
-                Image {
-                    source: @image-url("../assets/copy.svg");
-                    width: 26px;
-                    height: 26px;
-                }
-            }
-            HorizontalLayout {
                 spacing: 20px;
                 HorizontalLayout {
                     spacing: 8px;
                     ImageButton {
-                        icon: @image-url("../assets/no_sort.svg");
+                        icon: @image-url("../assets/no-sort.svg");
                         width: 26px;
                         height: 26px;
+                        colorize: Colors.primary;
                         clicked => {AppState.set_sort_mode(SortMode.None)}
                     }
                     ImageButton {
-                        icon: @image-url("../assets/name_asc.svg");
+                        icon: @image-url("../assets/name-asc.svg");
                         width: 26px;
                         height: 26px;
+                        colorize: Colors.primary;
                         clicked => {AppState.set_sort_mode(SortMode.NameAsc)}
                     }
                     ImageButton {
-                        icon: @image-url("../assets/name_desc.svg");
+                        icon: @image-url("../assets/name-desc.svg");
                         width: 26px;
                         height: 26px;
+                        colorize: Colors.primary;
                         clicked => {AppState.set_sort_mode(SortMode.NameDesc)}
                     }
                 }
@@ -146,42 +171,67 @@ export component Files inherits Rectangle {
                         horizontal-stretch: 0;
                         HorizontalLayout {
                             ImageButton {
-                                icon: @image-url("../assets/image_preview.svg");
+                                icon: @image-url("../assets/image-preview.svg");
                                 width: 26px;
                                 height: 26px;
+                                colorize: Colors.primary;
                                 clicked => {
                                     AppState.filter-mode.image = !AppState.filter-mode.image;
                                     AppState.set_filter_mode(AppState.filter-mode);
                                 }
                             }
-                            Text {
-                                text: "A";
-                                font-size: 22px;
-                                font-weight: 1000;
+                            ImageButton {
+                                icon: @image-url("../assets/animated.svg");
+                                width: 26px;
+                                height: 26px;
+                                colorize: Colors.primary;
+                                clicked => {
+                                    AppState.filter-mode.animated-image = !AppState.filter-mode.animated-image;
+                                    AppState.set_filter_mode(AppState.filter-mode);
+                                }
                             }
                         }
                     }
                     ImageButton {
-                        icon: @image-url("../assets/audio_preview.svg");
+                        icon: @image-url("../assets/audio-preview.svg");
                         width: 26px;
                         height: 26px;
+                        colorize: Colors.primary;
                         clicked => {
                             AppState.filter-mode.audio = !AppState.filter-mode.audio;
                             AppState.set_filter_mode(AppState.filter-mode);
                         }
                     }
                     ImageButton {
-                        icon: @image-url("../assets/video_preview.svg");
+                        icon: @image-url("../assets/video-preview.svg");
                         width: 26px;
                         height: 26px;
+                        colorize: Colors.primary;
                         clicked => {
                             AppState.filter-mode.video = !AppState.filter-mode.video;
                             AppState.set_filter_mode(AppState.filter-mode);
                         }
                     }
                 }
-            }
 
+
+                if AppState.files-view == FilesView.One : HorizontalLayout {
+                    ImageButton {
+                        icon: @image-url("../assets/copy-fast.svg");
+                        width: 26px;
+                        height: 26px;
+                        colorize: Colors.primary;
+                        clicked => {AppState.fast-copy(AppState.current-file-idx)}
+                    }
+                    ImageButton {
+                        icon: @image-url("../assets/copy.svg");
+                        width: 26px;
+                        height: 26px;
+                        colorize: Colors.primary;
+                        clicked => {AppState.copy(AppState.current-file-idx)}
+                    }
+                }
+            }
 
             LineEdit {
                 placeholder-text: "Search...";
@@ -190,6 +240,7 @@ export component Files inherits Rectangle {
                     AppState.set_filter_string(text);
                 }
             }
+
         }
     }
 }

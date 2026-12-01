@@ -45,6 +45,7 @@ pub enum TrackKind {
 
 #[derive(Debug, Clone)]
 pub struct MediaMetadata {
+    pub id: i32,
     pub duration_us: i64,
     pub tracks: Vec<TrackInfo>,
     pub has_video: bool,
@@ -74,6 +75,7 @@ pub enum PlayerCommand {
     SelectAudioTrack(Option<usize>),
     SelectSubtitleTrack(Option<usize>),
     ResizeVideo(u32, u32),
+    SetSampleRate(u32),
     WakeUp,
     Shutdown,
     Close,
@@ -106,6 +108,8 @@ impl MediaPlayerHandler {
     }
 
     pub fn seek(&self, target_us: i64) {
+        let target = target_us.max(0);
+        self.clock.start_seek(target);
         let _ = self.cmd_tx.send(PlayerCommand::Seek(target_us.max(0)));
     }
 }
@@ -320,6 +324,10 @@ impl Demuxer {
                 self.target_rate = target_sample_rate;
                 self.open_file(&path);
             }
+            PlayerCommand::SetSampleRate(rate) => {
+                self.target_rate = rate;
+                let _ = self.a_tx.send(AudioMsg::SetSampleRate(rate));
+            }
             PlayerCommand::Seek(target_us) => {
                 self.clock.start_seek(target_us);
                 self.eof = false;
@@ -447,6 +455,7 @@ impl Demuxer {
             }
         }
         let meta = MediaMetadata {
+            id: self.id,
             duration_us: ictx.duration().max(0),
             has_video: first_v.is_some() && !self.audio_only,
             has_audio: first_a.is_some(),

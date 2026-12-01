@@ -22,6 +22,7 @@ use crate::media_engine::{MediaEngine, PlayerCommand};
 pub enum AudioMsg {
     Open(i32, ffmpeg::codec::Parameters, ffmpeg::Rational, u32),
     Packet(ffmpeg::Packet, u64),
+    SetSampleRate(u32),
     Flush,
 }
 
@@ -56,6 +57,15 @@ pub fn run_audio_worker(
                 id = new_id;
                 bars_samples.clear();
                 state = Some((dec, None, tb, out_rate, 0));
+            }
+            AudioMsg::SetSampleRate(new_rate) => {
+                if let Some((_, swr_opt, _, out_rate, _)) = &mut state {
+                    if *out_rate != new_rate {
+                        *out_rate = new_rate;
+                        *swr_opt = None;
+                        bars_samples.clear();
+                    }
+                }
             }
             AudioMsg::Flush => {
                 if let Some((dec, swr_opt, _, _, synthetic_pts_us)) = &mut state {

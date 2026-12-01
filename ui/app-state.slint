@@ -1,7 +1,7 @@
 import { ThemeColor } from "./setting/color-swatch.slint";
 import { ThemeMode } from "./setting/theme-mod.slint";
 import { LangOption } from "lang-option.slint";
-import { FilterMode, SortMode } from "types.slint";
+import { FilterMode, SortMode, TrackInfo } from "types.slint";
 
 export enum AppScreen {
     Setting,
@@ -15,11 +15,16 @@ export enum FilesView {
 }
 
 export global AppState {
-    in-out property <float> length: 0.0;
-    in-out property <float> current-time: 0.0;
-    in-out property <float> progress: 0.0;
-    in-out property <float> audio-volume: 0.0;
-    in-out property <bool> is-playing: false;
+    in property <int> media-id: -1;
+    in-out property <float> media-duration: 0.0;
+    in-out property <float> media-time: 0.0;
+    in-out property <float> media-progress: 0.0;
+    in property <[TrackInfo]> subtitle-tracks;
+    in property <[TrackInfo]> audio-tracks;
+
+    in-out property <int> audio-volume: 0;
+
+    in-out property <bool> paused: false;
 
     in-out property <[float]> audio-bars: [
         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
@@ -31,6 +36,9 @@ export global AppState {
 
     in property <image> video-frame;
     in property <int> video-id: -1;
+
+    in property <[string]> subtitles;
+    in property <int> subtitles-id: -1;
 
     in property <image> image;
     in property <int> image-id: -1;
@@ -54,13 +62,14 @@ export global AppState {
     };
     in property <SortMode> sort-mode: SortMode.None;
     in property <string> filter-string;
-
+    in property <int> scroll-to-index: -1;
 
     callback start-hover(int);
     callback end-hover(int);
     callback open-file(int);
     callback open-recent(string);
     callback change-screen(AppScreen);
+    callback change-file-view(FilesView);
     callback next-file();
     callback prev-file();
     callback start-hover-file(int);
@@ -76,4 +85,16 @@ export global AppState {
     callback set_filter_string(string);
 
     callback open-link(string);
+
+    callback copy(int);
+    callback fast-copy(int);
+
+    callback seek(int);
+    callback play-pause();
+    callback skip-backward();
+    callback skip-forward();
+    callback set-volume(int);
+    callback toggle-mute();
+    callback select-audio-track(int);
+    callback select-subtitle-track(int);
 }

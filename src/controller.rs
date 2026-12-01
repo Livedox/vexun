@@ -13,7 +13,65 @@ use crate::file_model::FileModel;
 use crate::file_walker::{FILE_SEARCH_CURRENTLY, spawn_file_worker};
 use crate::media_clock::MediaClock;
 use crate::media_engine::{MediaEngine, MediaOutputs, PlayerCommand, PlayerEvent};
-use crate::{AppScreen, AppState, Colors, FileType, FilesView, FilterMode, LangOption, MainWindow, SortMode, ThemeColor, ThemeMode};
+use crate::{AppScreen, AppState, Colors, FileType, FilesView, FilterMode, LangOption, MainWindow, SortMode, ThemeColor, ThemeMode, TrackInfo};
+
+
+#[derive(Default)]
+pub struct MediaData {
+    pub subtitles_tracks: Rc<VecModel<TrackInfo>>,
+    pub audio_tracks: Rc<VecModel<TrackInfo>>,
+    pub paused: Cell<bool>,
+    pub duration: Cell<i64>,
+    pub current_time: Cell<i64>,
+}
+
+impl MediaData {
+    pub fn apply_tracks(
+        &self,
+        tracks: Vec<crate::media_engine::TrackInfo>
+    ) {
+        self.audio_tracks.clear();
+        self.subtitles_tracks.clear();
+
+        for track in tracks {
+            match track.kind {
+                crate::media_engine::TrackKind::Video => {},
+                crate::media_engine::TrackKind::Audio => {
+                    let title = track.title.unwrap_or_default();
+                    let lang = track.language.unwrap_or_default();
+                    self.audio_tracks.push(TrackInfo {
+                        id: track.index as i32,
+                        title: title.to_shared_string(),
+                        lang: lang.to_shared_string(),
+                    });
+                },
+                crate::media_engine::TrackKind::Subtitle => {
+                    let title = track.title.unwrap_or_default();
+                    let lang = track.language.unwrap_or_default();
+                    self.subtitles_tracks.push(TrackInfo {
+                        id: track.index as i32,
+                        title: title.to_shared_string(),
+                        lang: lang.to_shared_string(),
+                    });
+                },
+            }
+        }
+    }
+
+    pub fn time(&self) -> i64 {self.current_time.get()}
+
+    pub fn set_time(&self, mut time: i64) {
+        let duration = self.duration.get();
+        time = time.clamp(0, duration);
+        self.current_time.set(time);
+    }
+
+    pub fn toggle_paused(&self) -> bool {
+        let v = self.paused.get();
+        self.paused.set(!v);
+        v
+    }
+}
 
 
 #[inline]
@@ -117,7 +175,10 @@ pub struct AppController {
     pub bars_rx: flume::Receiver<(i32, i64, u64, Vec<f32>)>,
     pub bars_model: Rc<VecModel<f32>>,
     pub media_outputs: MediaOutputs,
-    pub audio: AudioEngine,
+    pub media_data: MediaData,
+    pub copy_path: RefCell<Option<PathBuf>>,
+
+    pub audio: RefCell<AudioEngine>,
 }
 
 impl AppController {
@@ -125,22 +186,33 @@ impl AppController {
         let config_store = ConfigStore::load();
         apply_config(&config_store.data, ui);
         let _ = slint::select_bundled_translation(config_store.data.lang.as_str());
-        let (producer, clock, audio) = AudioEngine::new();
+        let (producer, clock, _, audio) = AudioEngine::new(
+            config_store.data.sound_volume
+        );
         let (bars_tx, bars_rx) = flume::bounded(64);
         let (player, media_outputs) = MediaEngine::spawn(clock.clone(), producer, bars_tx);
 
         let files = Rc::new(FileModel::new());
         ui.set_files(ModelRc::new(files.clone()));
 
+        let state = ui.global::<AppState>();
         let bars_model = Rc::new(VecModel::from(vec![0.0; 32]));
-        ui.global::<AppState>().set_audio_bars(ModelRc::from(bars_model.clone()));
+
+        state.set_audio_bars(ModelRc::from(bars_model.clone()));
 
         let langs = SUPPORTED_LANGS.iter().map(|(code, lang)| {LangOption {
             code: code.to_shared_string(),
             label: lang.to_shared_string(),
         }}).collect::<Vec<LangOption>>();
         let langs = ModelRc::from(Rc::new(VecModel::from(langs)));
-        ui.global::<AppState>().set_supported_langs(langs);
+        state.set_supported_langs(langs);
+
+        let media_data = MediaData::default();
+
+        state.set_subtitle_tracks(
+            ModelRc::from(media_data.subtitles_tracks.clone()));
+        state.set_audio_tracks(
+            ModelRc::from(media_data.audio_tracks.clone()));
 
         Rc::new(Self {
             ui: ui.as_weak(),
@@ -158,7 +230,10 @@ impl AppController {
             bars_rx,
             bars_model,
             media_outputs,
-            audio,
+            audio: RefCell::new(audio),
+            copy_path: RefCell::new(None),
+
+            media_data,
         })
     }
 
@@ -262,7 +337,14 @@ impl AppController {
             match ev {
                 PlayerEvent::EndOfFile => {}
                 PlayerEvent::Error(e) => eprintln!("Player error: {e}"),
-                PlayerEvent::Loaded(_meta) => {}
+                PlayerEvent::Loaded(meta) => {
+                    let secs = meta.duration_us as f64 / 1000.0;
+                    state.set_media_id(meta.id);
+                    state.set_media_duration(secs as f32);
+                    self.media_data.apply_tracks(meta.tracks);
+                    self.media_data.duration.set(meta.duration_us);
+                    self.media_data.current_time.set(0);
+                }
             }
         }
 
@@ -279,6 +361,8 @@ impl AppController {
         }
 
         let now_us = self.clock.time_us();
+        state.set_media_time((now_us as f64 / 1000.0) as f32);
+        self.media_data.set_time(now_us);
         let mut current_bars = None;
         while let Some(&(_, pts, genc, _)) = queue.front() {
             if pts <= now_us || genc != self.clock.current_generation() {
@@ -300,6 +384,16 @@ impl AppController {
             pixel_buffer.make_mut_bytes().copy_from_slice(&frame.rgba);
             state.set_video_frame(Image::from_rgba8(pixel_buffer));
             state.set_video_id(frame.id);
+        }
+
+        if let Ok(subs) = self.media_outputs.subtitles.try_recv() {
+            println!("{:?}", subs);
+        }
+
+        let mut audio = self.audio.borrow_mut();
+        if audio.reconnect_on_error() {
+            let rate = audio.sample_rate() as u32;
+            self.player.send(PlayerCommand::SetSampleRate(rate));
         }
     }
 
@@ -447,5 +541,149 @@ impl AppController {
         self.player.send(PlayerCommand::Close);
     }
     
+
+    pub fn seek(&self, time: i32) {
+        self.player.seek(time as i64 * 1000);
+    }
+
+    pub fn play_pause(&self) {
+        let Some(ui) = self.ui.upgrade() else {return};
+        let p = self.media_data.toggle_paused();
+        self.player.set_paused(!p);
+        ui.global::<AppState>().set_paused(!p);
+    }
+
+    pub fn skip_backward(&self) {
+        let Some(ui) = self.ui.upgrade() else {return};
+        let c = self.media_data.time();
+        self.media_data.set_time(c - 10_000_000);
+        self.player.seek(self.media_data.time());
+        ui.global::<AppState>()
+            .set_media_time((self.media_data.time() as f64 / 1000.0) as f32);
+    }
+
+
+    pub fn skip_forward(&self) {
+        let Some(ui) = self.ui.upgrade() else {return};
+        let c = self.media_data.time();
+        self.media_data.set_time(c + 10_000_000);
+        self.player.seek(self.media_data.time());
+        ui.global::<AppState>()
+            .set_media_time((self.media_data.time() as f64 / 1000.0) as f32);
+    }
+
+
+    pub fn set_volume(&self, v: i32) {
+        let Some(ui) = self.ui.upgrade() else {return};
+        let mut c = self.config.borrow_mut();
+        c.data.sound_volume = v;
+        self.audio.borrow().set_volume(v);
+        ui.global::<AppState>().set_audio_volume(v);
+        let _ = c.save();
+    }
+
+    pub fn toggle_mute(&self) {
+        let Some(ui) = self.ui.upgrade() else {return};
+        let mut c = self.config.borrow_mut();
+        let v = if c.data.sound_volume == 0 {50} else {0};
+        c.data.sound_volume = v;
+        self.audio.borrow().set_volume(v);
+        ui.global::<AppState>().set_audio_volume(v);
+        let _ = c.save();
+    }
+    
+    pub fn select_audio_track(&self, track: i32) {
+        let cmd = PlayerCommand::SelectAudioTrack(Some(track as usize));
+        self.player.send(cmd);
+    }
+
+    pub fn select_subtitle_track(&self, track: i32) {
+        let cmd = PlayerCommand::SelectSubtitleTrack(Some(track as usize));
+        self.player.send(cmd);
+    }
+
+    pub fn change_file_view(&self, v: FilesView) {
+        let Some(ui) = self.ui.upgrade() else {return};
+        let state = ui.global::<AppState>();
+        match v {
+            FilesView::List => {
+                state.set_files_view(FilesView::List);
+                state.set_scroll_to_index(self.current_file_idx.get());
+            },
+            FilesView::One => {
+                state.set_files_view(FilesView::One);
+            },
+        }
+    }
+
+    pub fn copy(self: &Rc<Self>, idx: i32, fast: bool) {
+        let app = Rc::clone(self);
+
+        let _ = slint::spawn_local(async move {
+            let mut copy_path = app.copy_path.borrow_mut();
+            let folder = if fast && copy_path.is_some() {
+                copy_path.clone().unwrap()
+            } else {
+                if app.dialog_open.replace(true) {
+                    return;
+                }
+                let Some(handle) = rfd::AsyncFileDialog::new()
+                    .pick_folder().await else {
+                    app.dialog_open.replace(false);
+                    return;
+                };
+                app.dialog_open.replace(false);
+                let p = handle.path().to_path_buf();
+                *copy_path = Some(p.clone());
+                p
+            };
+
+            let Some((name, path)) = app.files.get_name_path(idx as usize)
+                else {return};
+            
+            let to = unique_path(folder.join(name.as_str()));
+            let from = PathBuf::from(&path);
+            let _ = std::fs::copy(from, to);
+        });
+    }
 }
 
+
+impl Drop for AppController {
+    fn drop(&mut self) {
+        self.player.send(PlayerCommand::Shutdown);
+        self.browse_cancel.borrow().store(true, Ordering::Relaxed);
+    }
+}
+
+
+pub fn unique_path(path: impl AsRef<Path>) -> PathBuf {
+    let path = path.as_ref();
+    if !path.exists() {
+        return path.to_path_buf();
+    }
+
+    let parent = path.parent().unwrap_or_else(|| Path::new(""));
+    let (stem, ext) = if path.is_dir() {
+        (path.file_name().unwrap_or_default().to_string_lossy(), None)
+    } else {
+        (
+            path.file_stem().unwrap_or_default().to_string_lossy(),
+            path.extension().map(|e| e.to_string_lossy()),
+        )
+    };
+
+    let mut counter = 1u32;
+    loop {
+        let new_name = match &ext {
+            Some(ext) => format!("{stem} ({counter}).{ext}"),
+            None => format!("{stem} ({counter})"),
+        };
+
+        let candidate = parent.join(new_name);
+        if !candidate.exists() {
+            return candidate;
+        }
+        counter += 1;
+    }
+}

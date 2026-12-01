@@ -17,6 +17,8 @@ pub struct Config {
     pub theme: Theme,
     pub lang: String,
     pub recent: Vec<String>,
+    pub sound_volume: i32,
+
 }
 
 impl Config {
@@ -40,7 +42,8 @@ impl Default for Config {
         Self {
             theme: Default::default(),
             lang: lang.to_string(),
-            recent: Default::default()
+            recent: Default::default(),
+            sound_volume: 0,
         }
     }
 }
@@ -55,11 +58,13 @@ impl ConfigStore {
         let path = ProjectDirs::from("", "livedox", "vexan")
             .map(|dirs| dirs.config_dir().join("config.toml"));
 
-        let data = path
+        let mut data: Config = path
             .as_deref()
             .and_then(|p| std::fs::read_to_string(p).ok())
             .and_then(|s| toml::from_str(&s).ok())
             .unwrap_or_default();
+
+        data.sound_volume = data.sound_volume.clamp(0, 100);
 
         Self { data, path }
     }

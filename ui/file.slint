@@ -5,6 +5,7 @@ import { Colors } from "colors.slint";
 import { FileData } from "file-data.slint";
 import { AppState } from "app-state.slint";
 import { LinkText } from "link-text.slint";
+import { ImageButton } from "image-button.slint";
 
 
 export component FileDisplay inherits Rectangle {
@@ -40,7 +41,7 @@ export component FileDisplay inherits Rectangle {
 
     width: 100%;
     height: 108px;
-    background: touch.has-hover ? Colors.tertiary : Colors.primary;
+    background: touch.has-hover ? Colors.tertiary-container : Colors.surface-container-high;
     
     HorizontalLayout {
         if has-small-audio : Rectangle {
@@ -107,7 +108,6 @@ export component FileDisplay inherits Rectangle {
         }   
 
         Rectangle {
-            background: touch.has-hover ? Colors.tertiary : Colors.primary;
             height: 108px;
             vertical-stretch: 0;
 
@@ -115,12 +115,31 @@ export component FileDisplay inherits Rectangle {
                 padding-left: 10px;
                 vertical-stretch: 0;
 
-                LinkText {
-                    text: file.name;
-                    text-color: Colors.on-tertiary;
-                    font-size: 20px;
-                    overflow: elide;
-                    clicked => {AppState.view-file(file-idx)}
+                HorizontalLayout {
+                    LinkText {
+                        text: file.name;
+                        text-color: Colors.on-tertiary;
+                        font-size: 20px;
+                        overflow: elide;
+                        clicked => {AppState.view-file(file-idx)}
+                    }
+
+                    HorizontalLayout {
+                        ImageButton {
+                            icon: @image-url("../assets/copy-fast.svg");
+                            width: 40px;
+                            height: 40px;
+                            colorize: Colors.primary;
+                            clicked => {AppState.fast-copy(file-idx)}
+                        }
+                        ImageButton {
+                            icon: @image-url("../assets/copy.svg");
+                            width: 40px;
+                            height: 40px;
+                            colorize: Colors.primary;
+                            clicked => {AppState.copy(file-idx)}
+                        }
+                    }
                 }
 
                 Text {

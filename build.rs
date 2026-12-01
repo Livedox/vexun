@@ -22,4 +22,11 @@ fn main() {
     }
 
     slint_build::compile_with_config("ui/main.slint", config).unwrap();
+
+    #[cfg(target_os = "windows")]
+    {
+        println!("cargo:rustc-link-lib=strmiids");
+        println!("cargo:rustc-link-lib=mfuuid");
+    }
+    
 }
