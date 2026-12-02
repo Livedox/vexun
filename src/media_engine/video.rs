@@ -112,9 +112,11 @@ pub fn run_video_worker(
                 }
 
                 clock.anchor_video_pts_if_no_audio(pts_us);
+                let is_preview = clock.take_preview_frame();
+
 
                 loop {
-                    if genc != clock.current_generation() {
+                    if genc != clock.current_generation() || is_preview {
                         break;
                     }
                     if clock.is_paused() {

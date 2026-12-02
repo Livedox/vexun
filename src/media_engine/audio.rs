@@ -210,6 +210,7 @@ fn push_samples(
 
     clock.anchor_audio_pts(pts_us);
     let mut written = 0;
+    let mut stalled_ms = 0;
     while written < samples.len() {
         if genc != clock.current_generation() {
             return;
@@ -217,6 +218,8 @@ fn push_samples(
         written += prod.push_slice(&samples[written..]);
         if written < samples.len() {
             thread::sleep(Duration::from_millis(2));
+            stalled_ms += 2;
+            if stalled_ms > 60 {break;}
         }
     }
 }

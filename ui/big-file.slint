@@ -11,7 +11,8 @@ export component BigFileDisplay inherits Rectangle {
         type: FileType.Video,
     };
 
-    if file.type == FileType.Image : Image {
+    if file.type == FileType.Image ||
+        file.type == FileType.AnimatedImage : Image {
         source: AppState.image;
         width: 100%;
         height: 100%;

@@ -23,11 +23,16 @@ export component FileDisplay inherits Rectangle {
         name.hovered || fast-copy.hovered || copy.hovered;
 
     property <bool> has-image: hovered && 
-        file.type == FileType.Image && file.id == AppState.image-id;
+        (file.type == FileType.Image ||
+            file.type == FileType.AnimatedImage) &&
+        file.id == AppState.image-id;
     property <bool> has-audio: hovered && 
         file.type == FileType.Audio && file.id == AppState.audio-id;
     property <bool> has-video: hovered &&
         file.type == FileType.Video && file.id == AppState.video-id;
+    property <bool> has-timeline: hovered && (
+        file.type == FileType.Audio || file.type == FileType.Video);
+
 
     property <bool> detailed-preview: has-image|| has-audio || has-video;
     property <bool> has-small-audio: file.has-audio-preview && !detailed-preview;
@@ -36,9 +41,9 @@ export component FileDisplay inherits Rectangle {
 
     changed hovered => {
         if (hovered) {
-            AppState.start-hover-file(file-idx);
+            AppState.start-hover-file(file.id);
         } else {
-            AppState.stop-hover-file(file-idx);
+            AppState.stop-hover-file(file.id);
         }
     }
 
@@ -130,7 +135,7 @@ export component FileDisplay inherits Rectangle {
                         text-color: Colors.on-tertiary;
                         font-size: 20px;
                         overflow: elide;
-                        clicked => {AppState.view-file(file-idx)}
+                        clicked => {AppState.view-file(file.id)}
                     }
 
                     HorizontalLayout {
@@ -139,14 +144,14 @@ export component FileDisplay inherits Rectangle {
                             width: 40px;
                             height: 40px;
                             colorize: Colors.primary;
-                            clicked => {AppState.fast-copy(file-idx)}
+                            clicked => {AppState.fast-copy(file.id)}
                         }
                         copy := ImageButton {
                             icon: @image-url("../assets/copy.svg");
                             width: 40px;
                             height: 40px;
                             colorize: Colors.primary;
-                            clicked => {AppState.copy(file-idx)}
+                            clicked => {AppState.copy(file.id)}
                         }
                     }
                 }
@@ -160,7 +165,7 @@ export component FileDisplay inherits Rectangle {
 
                 HorizontalLayout {
                     timeline := SmallTimeline {
-                        visible: has-audio || has-video;
+                        visible: has-timeline;
                         slider-color: Colors.tertiary;
                         position-ms: AppState.media-time;
                         duration-ms: AppState.media-duration;
@@ -170,7 +175,7 @@ export component FileDisplay inherits Rectangle {
                     }
                     Rectangle { width: 20px; }
                     sound := Sound {
-                        visible: has-audio || has-video;
+                        visible: has-timeline;
                         show-text-volume: false;
                         sound-color: Colors.tertiary;
                         volume: AppState.audio-volume;

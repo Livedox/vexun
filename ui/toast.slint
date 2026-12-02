@@ -1,0 +1,40 @@
+import { Colors } from "colors.slint";
+ 
+export component Toast inherits Rectangle {
+    in-out property <string> message;
+    in-out property <bool> shown: true;
+    in property <duration> timeout: 2s;
+
+    public function show(text: string) {
+        root.message = text;
+        root.shown = true;
+        hide-timer.restart();
+    }
+
+    width: toast-text.preferred-width + 32px;
+    height: 40px;
+    border-radius: 20px;
+    background: Colors.surface-container-highest;
+    border-width: 1px;
+    border-color: Colors.outline-variant;
+
+    opacity: root.shown ? 1.0 : 0.0;
+    visible: root.opacity > 0.01;
+    animate opacity { duration: 250ms; easing: ease-in-out; }
+
+    toast-text := Text {
+        text: root.message;
+        color: Colors.on-surface;
+        font-size: 14px;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+    }
+
+    hide-timer := Timer {
+        interval: root.timeout;
+        running: root.shown;
+        triggered => {
+            root.shown = false;
+        }
+    }
+}

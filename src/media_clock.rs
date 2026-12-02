@@ -21,6 +21,7 @@ pub struct MediaClock {
     flush_audio: Arc<AtomicBool>,
     sample_rate: Arc<AtomicU32>,
     channels: Arc<AtomicU32>,
+    need_preview_frame: Arc<AtomicBool>,
 }
 
 impl MediaClock {
@@ -41,6 +42,7 @@ impl MediaClock {
             generation: Arc::new(AtomicU64::new(0)),
             seek_target_us: Arc::new(AtomicI64::new(0)),
             paused: Arc::new(AtomicBool::new(false)),
+            need_preview_frame: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -78,12 +80,21 @@ impl MediaClock {
         self.samples_played.store(0, Ordering::SeqCst);
         self.seek_target_us.store(target_us, Ordering::SeqCst);
         self.flush_audio.store(true, Ordering::SeqCst);
+        self.need_preview_frame.store(true, Ordering::SeqCst);
 
         let mut w = self.wall.lock().unwrap();
         w.anchor_instant = Instant::now();
         w.anchor_pts_us = target_us;
         w.paused_at_us = target_us;
         w.started = false;
+    }
+
+    pub fn take_preview_frame(&self) -> bool {
+        self.need_preview_frame.swap(false, Ordering::SeqCst)
+    }
+
+    pub fn has_preview_pending(&self) -> bool {
+        self.need_preview_frame.load(Ordering::Relaxed)
     }
 
     pub fn set_paused(&self, paused: bool) {
@@ -174,5 +185,13 @@ impl MediaClock {
     #[inline]
     pub fn seek_target_us(&self) -> i64 {
         self.seek_target_us.load(Ordering::Relaxed)
+    }
+
+    pub fn reanchor_audio_on_reconnect(&self, new_sr: u32, new_ch: u32) {
+        self.base_pts_us.store(-1, Ordering::SeqCst);
+        self.samples_played.store(0, Ordering::SeqCst);
+        self.sample_rate.store(new_sr, Ordering::SeqCst);
+        self.channels.store(new_ch, Ordering::SeqCst);
+        self.flush_audio.store(true, Ordering::SeqCst);
     }
 }

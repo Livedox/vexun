@@ -1,18 +1,47 @@
+use cpal::DeviceType;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{BufferSize, Device, FromSample, Sample, SampleFormat, SizedSample, Stream, SupportedBufferSize};
+use cpal::{
+    BufferSize, Device, FromSample, Sample, SampleFormat, SizedSample, Stream, SupportedBufferSize,
+};
+use flume::{Receiver, RecvTimeoutError, Sender};
 use ringbuf::traits::{Consumer, Split};
 use ringbuf::{HeapCons, HeapProd, HeapRb};
 
 use crate::media_clock::MediaClock;
 
 
+fn device_priority(device: &Device) -> u8 {
+    let Ok(desc) = device.description() else {
+        return 10;
+    };
+    let name = desc.name().to_lowercase();
+
+    if name.contains("hands-free") || name.contains("ag audio") {
+        return 20;
+    }
+
+    match desc.device_type() {
+        DeviceType::Headphones | DeviceType::Headset => 0,
+        DeviceType::Speaker => 1,
+        _ => 5,
+    }
+}
+
+fn best_priority() -> u8 {
+    let Ok(devices) = cpal::default_host().output_devices() else {
+        return 10;
+    };
+    devices.map(|d| device_priority(&d)).min().unwrap_or(10)
+}
+
 fn i32_to_volume(v: i32) -> f32 {
     ((v.clamp(0, 100) as f32) / 100.0).powi(2)
 }
-
 
 #[derive(Clone)]
 pub struct AudioFormat {
@@ -20,7 +49,6 @@ pub struct AudioFormat {
     channels: Arc<AtomicUsize>,
     changed: Arc<AtomicBool>,
 }
-
 
 impl AudioFormat {
     pub fn new(sample_rate: usize, channels: usize) -> Self {
@@ -56,13 +84,18 @@ impl AudioFormat {
     }
 }
 
+enum AudioThreadCmd {
+    Reconnect,
+    Shutdown,
+}
+
 pub struct AudioEngine {
     format: AudioFormat,
-    stream: Option<Stream>,
     volume: Arc<AtomicU32>,
-    consumer: Arc<Mutex<HeapCons<f32>>>,
-    media_clock: MediaClock,
     needs_reconnect: Arc<AtomicBool>,
+    cmd_tx: Sender<AudioThreadCmd>,
+    last_retry: Instant,
+    join_handle: Option<JoinHandle<()>>,
 }
 
 impl AudioEngine {
@@ -71,265 +104,333 @@ impl AudioEngine {
         let volume_atomic = Arc::new(AtomicU32::new(initial_volume.to_bits()));
         let needs_reconnect = Arc::new(AtomicBool::new(false));
 
-        let host = cpal::default_host();
-        let device = host
-            .default_output_device()
-            .expect("no output device available");
-
-        let supported_config = device
-            .default_output_config()
-            .expect("no default output config");
-
-        let sample_rate = supported_config.sample_rate() as usize;
-        let channels = supported_config.channels() as usize;
-
         let rb = HeapRb::<f32>::new(192_000 * 2);
         let (producer, consumer) = rb.split();
-
         let consumer = Arc::new(Mutex::new(consumer));
-        let media_clock = MediaClock::new(sample_rate as u32, channels as u32);
-        let format = AudioFormat::new(sample_rate, channels);
 
-        let stream = Self::create_stream_for_device(
-            &device,
-            Arc::clone(&consumer),
-            media_clock.clone(),
-            Arc::clone(&volume_atomic),
-            Arc::clone(&needs_reconnect),
-        );
+        let media_clock = MediaClock::new(48_000, 2);
+        let format = AudioFormat::new(48_000, 2);
 
-        if let Some(ref s) = stream {
-            let _ = s.play();
+        let (cmd_tx, cmd_rx) = flume::unbounded();
+        let (init_tx, init_rx) = flume::bounded::<(u32, u32)>(1);
+
+        let t_consumer = Arc::clone(&consumer);
+        let t_clock = media_clock.clone();
+        let t_volume = Arc::clone(&volume_atomic);
+        let t_reconnect = Arc::clone(&needs_reconnect);
+        let t_format = format.clone();
+
+        let join_handle = thread::spawn(move || {
+            run_cpal_manager(
+                cmd_rx,
+                Some(init_tx),
+                t_consumer,
+                t_clock,
+                t_volume,
+                t_reconnect,
+                t_format,
+            );
+        });
+
+        if let Ok((sr, ch)) = init_rx.recv_timeout(Duration::from_secs(2)) {
+            format.update(sr as usize, ch as usize);
+            let _ = format.take_changed();
+            media_clock.reanchor_audio_on_reconnect(sr, ch);
         } else {
             needs_reconnect.store(true, Ordering::Relaxed);
         }
 
         (
             producer,
-            media_clock.clone(),
+            media_clock,
             format.clone(),
             Self {
                 format,
-                stream,
                 volume: volume_atomic,
-                consumer,
-                media_clock,
                 needs_reconnect,
+                cmd_tx,
+                last_retry: Instant::now() - Duration::from_secs(1),
+                join_handle: Some(join_handle),
             },
         )
     }
-
 
     pub fn reconnect_on_error(&mut self) -> bool {
         if !self.needs_reconnect.load(Ordering::Relaxed) {
             return false;
         }
-
-        self.stream.take();
-
-        let host = cpal::default_host();
-        let Some(device) = host.default_output_device() else {
-            return false;
-        };
-
-        let Ok(supported_config) = device.default_output_config() else {
-            return false;
-        };
-
-        let Some(new_stream) = Self::create_stream_for_device(
-            &device,
-            Arc::clone(&self.consumer),
-            self.media_clock.clone(),
-            Arc::clone(&self.volume),
-            Arc::clone(&self.needs_reconnect),
-        ) else {
-            return false;
-        };
-
-        if new_stream.play().is_err() {
+        if self.last_retry.elapsed() < Duration::from_millis(250) {
             return false;
         }
-
-        let new_sr = supported_config.sample_rate() as u32;
-        let new_ch = supported_config.channels() as u32;
-        self.media_clock.update_audio_format(new_sr, new_ch);
-
-        self.needs_reconnect.store(false, Ordering::Relaxed);
-        self.stream = Some(new_stream);
-
+        self.last_retry = Instant::now();
+        let _ = self.cmd_tx.send(AudioThreadCmd::Reconnect);
         true
     }
-
-
-    fn create_stream_for_device(
-        device: &Device,
-        consumer: Arc<Mutex<HeapCons<f32>>>,
-        clock: MediaClock,
-        v: Arc<AtomicU32>,
-        needs_reconnect: Arc<AtomicBool>,
-    ) -> Option<Stream> {
-        let supported_config = device.default_output_config().ok()?;
-        let sample_format = supported_config.sample_format();
-        let mut config = supported_config.config();
-
-        config.buffer_size = match supported_config.buffer_size() {
-            SupportedBufferSize::Range { min, max } => BufferSize::Fixed(1024.clamp(*min, *max)),
-            SupportedBufferSize::Unknown => BufferSize::Default,
-        };
-
-        match sample_format {
-            SampleFormat::F32 => {
-                Self::build_f32_stream(device, config, consumer, clock, v, needs_reconnect).ok()
-            }
-            SampleFormat::I16 => Self::build_converted_stream::<i16>(
-                device,
-                config,
-                consumer,
-                clock,
-                v,
-                needs_reconnect,
-            )
-            .ok(),
-            SampleFormat::U16 => Self::build_converted_stream::<u16>(
-                device,
-                config,
-                consumer,
-                clock,
-                v,
-                needs_reconnect,
-            )
-            .ok(),
-            _ => {
-                eprintln!("Unsupported sample format: {:?}", sample_format);
-                None
-            }
-        }
-    }
-
-    fn build_f32_stream(
-        device: &Device,
-        config: cpal::StreamConfig,
-        consumer: Arc<Mutex<HeapCons<f32>>>,
-        clock: MediaClock,
-        v: Arc<AtomicU32>,
-        needs_reconnect: Arc<AtomicBool>,
-    ) -> Result<Stream, cpal::Error> {
-        device.build_output_stream(
-            config,
-            move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
-                let Ok(mut cons) = consumer.try_lock() else {
-                    data.fill(0.0);
-                    return;
-                };
-
-                if clock.take_flush_audio() {
-                    cons.clear();
-                }
-
-                if clock.is_paused() {
-                    data.fill(0.0);
-                    return;
-                }
-
-                let read_count = cons.pop_slice(data);
-
-                if read_count > 0 {
-                    let volume = f32::from_bits(v.load(Ordering::Relaxed));
-                    for sample in &mut data[..read_count] {
-                        *sample *= volume;
-                    }
-                    clock.advance_samples(read_count);
-                }
-
-                if read_count < data.len() {
-                    data[read_count..].fill(0.0);
-                }
-            },
-            move |err| {
-                eprintln!("Audio error: {}", err);
-                needs_reconnect.store(true, Ordering::Relaxed);
-            },
-            None,
-        )
-    }
-
-    fn build_converted_stream<T>(
-        device: &Device,
-        config: cpal::StreamConfig,
-        consumer: Arc<Mutex<HeapCons<f32>>>,
-        clock: MediaClock,
-        v: Arc<AtomicU32>,
-        needs_reconnect: Arc<AtomicBool>,
-    ) -> Result<Stream, cpal::Error>
-    where
-        T: SizedSample + FromSample<f32> + Send + 'static,
-        f32: FromSample<T>,
-    {
-        let mut temp_buf = vec![0.0f32; 8192];
-
-        device.build_output_stream(
-            config,
-            move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
-                let Ok(mut cons) = consumer.try_lock() else {
-                    data.fill(T::EQUILIBRIUM);
-                    return;
-                };
-
-                if clock.take_flush_audio() {
-                    cons.clear();
-                }
-
-                if clock.is_paused() {
-                    data.fill(T::EQUILIBRIUM);
-                    return;
-                }
-
-                if temp_buf.len() < data.len() {
-                    temp_buf.resize(data.len(), 0.0);
-                }
-
-                let read_count = cons.pop_slice(&mut temp_buf[..data.len()]);
-
-                if read_count > 0 {
-                    let volume = f32::from_bits(v.load(Ordering::Relaxed));
-                    for i in 0..read_count {
-                        let sample = (temp_buf[i] * volume)
-                            .clamp(-1.0, 1.0);
-                        data[i] = sample.to_sample();
-                    }
-                    clock.advance_samples(read_count);
-                }
-
-                if read_count < data.len() {
-                    data[read_count..].fill(T::EQUILIBRIUM);
-                }
-            },
-            move |err| {
-                eprintln!("Audio error: {}", err);
-                needs_reconnect.store(true, Ordering::Relaxed);
-            },
-            None,
-        )
-    }
-
 
     pub fn format(&self) -> &AudioFormat {
         &self.format
     }
 
-
     pub fn sample_rate(&self) -> usize {
         self.format.sample_rate()
     }
-
 
     pub fn channels(&self) -> usize {
         self.format.channels()
     }
 
-
     pub fn set_volume(&self, v: i32) {
         let v = i32_to_volume(v).to_bits();
         self.volume.store(v, Ordering::Relaxed);
     }
+}
+
+impl Drop for AudioEngine {
+    fn drop(&mut self) {
+        let _ = self.cmd_tx.send(AudioThreadCmd::Shutdown);
+        if let Some(h) = self.join_handle.take() {
+            let _ = h.join();
+        }
+    }
+}
+
+fn run_cpal_manager(
+    cmd_rx: Receiver<AudioThreadCmd>,
+    mut init_tx: Option<Sender<(u32, u32)>>,
+    consumer: Arc<Mutex<HeapCons<f32>>>,
+    clock: MediaClock,
+    volume: Arc<AtomicU32>,
+    needs_reconnect: Arc<AtomicBool>,
+    format: AudioFormat,
+) {
+    let mut stream: Option<Stream> = None;
+    let mut current_priority: u8 = 10;
+
+    if let Some((s, sr, ch, prio)) = try_open_stream(&consumer, &clock, &volume, &needs_reconnect) {
+        stream = Some(s);
+        current_priority = prio;
+        if let Some(tx) = init_tx.take() {
+            let _ = tx.send((sr, ch));
+        }
+    } else {
+        needs_reconnect.store(true, Ordering::Relaxed);
+        if let Some(tx) = init_tx.take() {
+            let _ = tx.send((48_000, 2));
+        }
+    }
+
+    loop {
+        let should_reconnect = match cmd_rx.recv_timeout(Duration::from_millis(800)) {
+            Ok(AudioThreadCmd::Reconnect) => true,
+            Ok(AudioThreadCmd::Shutdown) |
+                Err(RecvTimeoutError::Disconnected) => {
+                stream.take();
+                break;
+            }
+            Err(RecvTimeoutError::Timeout) => {
+                best_priority() < current_priority &&
+                    current_priority > 0 
+            }
+        };
+        
+        // It is necessary because of: https://github.com/RustAudio/cpal/issues/1402
+        if should_reconnect {
+            stream.take();
+            current_priority = 10;
+
+            if let Ok(mut cons) = consumer.lock() {
+                cons.clear();
+            }
+
+            thread::sleep(Duration::from_millis(300));
+            if let Some((new_stream, new_sr, new_ch, new_prio)) =
+                try_open_stream(&consumer, &clock, &volume, &needs_reconnect)
+            {
+                format.update(new_sr as usize, new_ch as usize);
+                clock.reanchor_audio_on_reconnect(new_sr, new_ch);
+                needs_reconnect.store(false, Ordering::Relaxed);
+                stream = Some(new_stream);
+                current_priority = new_prio;
+            }
+        }
+    }
+}
+
+
+fn try_open_stream(
+    consumer: &Arc<Mutex<HeapCons<f32>>>,
+    clock: &MediaClock,
+    volume: &Arc<AtomicU32>,
+    needs_reconnect: &Arc<AtomicBool>,
+) -> Option<(Stream, u32, u32, u8)> {
+    let host = cpal::default_host();
+
+    // It is necessary because of: https://github.com/RustAudio/cpal/issues/1402
+    let mut candidates = Vec::new();
+
+    if let Some(def) = host.default_output_device() {
+        candidates.push(def);
+    }
+
+    if let Ok(devices) = host.output_devices() {
+        let mut dev_list: Vec<Device> = devices.collect();
+        dev_list.sort_by_key(device_priority);
+        candidates.extend(dev_list);
+    }
+
+    for device in candidates {
+        let Ok(supported_config) = device.default_output_config() else {
+            continue;
+        };
+
+        let sr = supported_config.sample_rate();
+        let ch = supported_config.channels() as u32;
+
+        if let Some(stream) = create_stream_for_device(
+            &device,
+            Arc::clone(consumer),
+            clock.clone(),
+            Arc::clone(volume),
+            Arc::clone(needs_reconnect),
+        ) {
+            if stream.play().is_ok() {
+                let mut priority = device_priority(&device);
+                return Some((stream, sr, ch, priority));
+            }
+        }
+    }
+
+    None
+}
+
+fn create_stream_for_device(
+    device: &Device,
+    consumer: Arc<Mutex<HeapCons<f32>>>,
+    clock: MediaClock,
+    v: Arc<AtomicU32>,
+    needs_reconnect: Arc<AtomicBool>,
+) -> Option<Stream> {
+    let supported_config = device.default_output_config().ok()?;
+    let sample_format = supported_config.sample_format();
+    let mut config = supported_config.config();
+
+    config.buffer_size = match supported_config.buffer_size() {
+        SupportedBufferSize::Range { min, max } => BufferSize::Fixed(1024.clamp(*min, *max)),
+        SupportedBufferSize::Unknown => BufferSize::Default,
+    };
+
+    match sample_format {
+        SampleFormat::F32 => {
+            build_f32_stream(device, config, consumer, clock, v, needs_reconnect).ok()
+        }
+        SampleFormat::I16 => {
+            build_converted_stream::<i16>(device, config, consumer, clock, v, needs_reconnect).ok()
+        }
+        SampleFormat::U16 => {
+            build_converted_stream::<u16>(device, config, consumer, clock, v, needs_reconnect).ok()
+        }
+        _ => {
+            eprintln!("Unsupported sample format: {:?}", sample_format);
+            None
+        }
+    }
+}
+
+fn build_f32_stream(
+    device: &Device,
+    config: cpal::StreamConfig,
+    consumer: Arc<Mutex<HeapCons<f32>>>,
+    clock: MediaClock,
+    v: Arc<AtomicU32>,
+    needs_reconnect: Arc<AtomicBool>,
+) -> Result<Stream, cpal::Error> {
+    device.build_output_stream(
+        config,
+        move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
+            let Ok(mut cons) = consumer.try_lock() else {
+                data.fill(0.0);
+                return;
+            };
+
+            if clock.take_flush_audio() {
+                cons.clear();
+            }
+
+            if clock.is_paused() {
+                data.fill(0.0);
+                return;
+            }
+
+            let read_count = cons.pop_slice(data);
+
+            if read_count > 0 {
+                let volume = f32::from_bits(v.load(Ordering::Relaxed));
+                for sample in &mut data[..read_count] {
+                    *sample *= volume;
+                }
+                clock.advance_samples(read_count);
+            }
+
+            if read_count < data.len() {
+                data[read_count..].fill(0.0);
+            }
+        },
+        move |err| {
+            eprintln!("Audio error: {}", err);
+            needs_reconnect.store(true, Ordering::Relaxed);
+        },
+        None,
+    )
+}
+
+fn build_converted_stream<T>(
+    device: &Device,
+    config: cpal::StreamConfig,
+    consumer: Arc<Mutex<HeapCons<f32>>>,
+    clock: MediaClock,
+    v: Arc<AtomicU32>,
+    needs_reconnect: Arc<AtomicBool>,
+) -> Result<Stream, cpal::Error>
+where
+    T: SizedSample + FromSample<f32> + Send + 'static,
+    f32: FromSample<T>,
+{
+    let mut temp_buf = vec![0.0f32; 8192];
+
+    device.build_output_stream(
+        config,
+        move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
+            let Ok(mut cons) = consumer.try_lock() else {
+                data.fill(T::EQUILIBRIUM);
+                return;
+            };
+            if clock.take_flush_audio() {
+                cons.clear();
+            }
+            if clock.is_paused() {
+                data.fill(T::EQUILIBRIUM);
+                return;
+            }
+            if temp_buf.len() < data.len() {
+                temp_buf.resize(data.len(), 0.0);
+            }
+            let read_count = cons.pop_slice(&mut temp_buf[..data.len()]);
+            if read_count > 0 {
+                let volume = f32::from_bits(v.load(Ordering::Relaxed));
+                for i in 0..read_count {
+                    let sample = (temp_buf[i] * volume).clamp(-1.0, 1.0);
+                    data[i] = sample.to_sample();
+                }
+                clock.advance_samples(read_count);
+            }
+            if read_count < data.len() {
+                data[read_count..].fill(T::EQUILIBRIUM);
+            }
+        },
+        move |err| {
+            eprintln!("Audio error: {}", err);
+            needs_reconnect.store(true, Ordering::Relaxed);
+        },
+        None,
+    )
 }

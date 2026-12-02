@@ -8,9 +8,11 @@ use ffmpeg::format::sample::{Sample, Type as SampleType};
 use ffmpeg::software::resampling::context::Context as SwrContext;
 use ffmpeg::ChannelLayout;
 
-use flume::{Receiver, Sender};
+use flume::{Receiver};
 use image::ImageReader;
-use std::path::{Path, PathBuf};
+use std::collections::VecDeque;
+use std::path::{PathBuf};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
 
 use crate::media_engine::utils::compute_bars;
@@ -27,7 +29,7 @@ pub enum PreviewPosition {
 
 
 pub struct ThumbnailRequest {
-    pub id: u64,
+    pub id: i32,
     pub path: PathBuf,
     pub position: PreviewPosition,
     pub max_size: u32,
@@ -42,41 +44,76 @@ pub enum ThumbnailData {
 }
 
 pub struct ThumbnailResult {
-    pub id: u64,
+    pub id: i32,
     pub data: ThumbnailData,
 }
 
+
+const MAX_QUEUE_SIZE: usize = 32;
+
+pub struct SharedQueue {
+    deque: Mutex<VecDeque<ThumbnailRequest>>,
+    cvar: Condvar,
+}
+
 pub struct Thumbnailer {
-    pub req_tx: Sender<ThumbnailRequest>,
+    pub queue: Arc<SharedQueue>,
     pub res_rx: Receiver<ThumbnailResult>,
-    workers: Vec<JoinHandle<()>>,
+    _workers: Vec<JoinHandle<()>>,
 }
 
 impl Thumbnailer {
     pub fn new(num_threads: usize) -> Self {
-        let (req_tx, req_rx) = flume::unbounded::<ThumbnailRequest>();
-        let (res_tx, res_rx) = flume::unbounded::<ThumbnailResult>();
+        let queue = Arc::new(SharedQueue {
+            deque: Mutex::new(VecDeque::with_capacity(MAX_QUEUE_SIZE)),
+            cvar: Condvar::new(),
+        });
+        let (res_tx, res_rx) = flume::bounded::<ThumbnailResult>(MAX_QUEUE_SIZE*2);
 
         let mut workers = Vec::with_capacity(num_threads);
         for _ in 0..num_threads.max(1) {
-            let rx = req_rx.clone();
+            let q = Arc::clone(&queue);
             let tx = res_tx.clone();
             workers.push(thread::spawn(move || {
-                while let Ok(req) = rx.recv() {
-                    if let Ok(thumb) = extract_thumbnail(req) {
-                        if tx.send(thumb).is_err() {
-                            break;
+                loop {
+                    let req = {
+                        let mut guard = q.deque.lock().unwrap();
+                        while guard.is_empty() {
+                            if Arc::strong_count(&q) <= num_threads {
+                                return;
+                            }
+                            guard = q.cvar.wait(guard).unwrap();
                         }
-                    }
+                        guard.pop_back()
+                    };
+
+                    let Some(req) = req else {continue};
+                    let Ok(thumb) = extract_thumbnail(req) 
+                        else {continue};
+
+                    if tx.send(thumb).is_err() {break;}
+
                 }
             }));
         }
 
         Self {
-            req_tx,
+            queue,
             res_rx,
-            workers,
+            _workers: workers,
         }
+    }
+
+    pub fn request(&self, req: ThumbnailRequest) -> Option<ThumbnailRequest> {
+        let mut guard = self.queue.deque.lock().unwrap();
+        let res = if guard.len() >= MAX_QUEUE_SIZE {
+            guard.pop_front()
+        } else {
+            None
+        };
+        guard.push_back(req);
+        self.queue.cvar.notify_one();
+        res
     }
 }
 
@@ -259,7 +296,7 @@ fn extract_media_thumbnail(
 fn extract_attached_pic(
     ictx: &mut ffmpeg::format::context::Input,
     stream_idx: usize,
-    req_id: u64,
+    req_id: i32,
     max_size: u32,
 ) -> Result<ThumbnailResult, ffmpeg::Error> {
     let stream = ictx.stream(stream_idx).ok_or(ffmpeg::Error::StreamNotFound)?;

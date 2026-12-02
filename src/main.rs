@@ -33,6 +33,7 @@ pub mod file_walker;
 pub mod thumbnailer;
 pub mod file_model;
 pub mod controller;
+pub mod playback;
 
 slint::include_modules!();
 

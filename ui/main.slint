@@ -20,6 +20,7 @@ import {
     SubtitleTextPart,
     CurrentSubtitle,
 } from "types.slint";
+import { Toast } from "toast.slint";
 
 export {
     AppState,
@@ -44,6 +45,10 @@ export component MainWindow inherits Window {
     background: Colors.surface;
     preferred-width: 900px;
     preferred-height: 600px;
+
+    public function notify(text: string) {
+        toast.show(text);
+    }
 
     in-out property <image> video-frame;
     in-out property <bool> is-playing: true;
@@ -70,4 +75,9 @@ export component MainWindow inherits Window {
         files: root.files;
     }
 
+    
+    toast := Toast {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 48px;
+    }
 }

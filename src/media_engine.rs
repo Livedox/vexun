@@ -217,7 +217,8 @@ impl Demuxer {
     fn run(&mut self) {
         let mut packet = ffmpeg::Packet::empty();
         loop {
-            if self.ictx.is_none() || self.eof || self.clock.is_paused() {
+            let blocked_by_pause = self.clock.is_paused() && !self.clock.has_preview_pending();
+            if self.ictx.is_none() || self.eof || blocked_by_pause {
                 let Ok(cmd) = self.cmd_rx.recv() else { return };
                 if !self.handle_cmd(cmd) {
                     return;
@@ -229,7 +230,7 @@ impl Demuxer {
                     return;
                 }
             }
-            if self.eof || self.clock.is_paused() {
+            if self.eof || (self.clock.is_paused() && !self.clock.has_preview_pending()) {
                 continue;
             }
             let read_res = self.ictx.as_mut().map(|ctx| packet.read(ctx));
@@ -308,6 +309,29 @@ impl Demuxer {
         }
     }
 
+    fn seek_to_current(&mut self) {
+        self.seek(self.clock.time_us().max(0))
+    }
+
+    fn seek(&mut self, target_us: i64) {
+        self.clock.start_seek(target_us);
+        self.eof = false;
+        if let Some(ictx) = &mut self.ictx {
+            let min_ts = (target_us - 10_000_000).max(0);
+            if ictx
+                .seek(target_us, min_ts..target_us)
+                .or_else(|_| ictx.seek(target_us, ..target_us))
+                .is_ok()
+            {
+                let _ = self.v_tx.send(VideoMsg::Flush);
+                let _ = self.a_tx.send(AudioMsg::Flush);
+                if let Some(s) = &mut self.sub_dec {
+                    s.flush();
+                }
+            }
+        }
+    }
+
 
     fn handle_cmd(&mut self, cmd: PlayerCommand) -> bool {
         match cmd {
@@ -329,34 +353,22 @@ impl Demuxer {
                 let _ = self.a_tx.send(AudioMsg::SetSampleRate(rate));
             }
             PlayerCommand::Seek(target_us) => {
-                self.clock.start_seek(target_us);
-                self.eof = false;
-                if let Some(ictx) = &mut self.ictx {
-                    let min_ts = (target_us - 10_000_000).max(0);
-                    if ictx
-                        .seek(target_us, min_ts..target_us)
-                        .or_else(|_| ictx.seek(target_us, ..target_us))
-                        .is_ok()
-                    {
-                        let _ = self.v_tx.send(VideoMsg::Flush);
-                        let _ = self.a_tx.send(AudioMsg::Flush);
-                        if let Some(s) = &mut self.sub_dec {
-                            s.flush();
-                        }
-                    }
-                }
+                self.seek(target_us);
             }
             PlayerCommand::SelectVideoTrack(idx) => {
                 self.active_v = idx;
                 self.init_video();
+                self.seek_to_current();
             }
             PlayerCommand::SelectAudioTrack(idx) => {
                 self.active_a = idx;
                 self.init_audio();
+                self.seek_to_current();
             }
             PlayerCommand::SelectSubtitleTrack(idx) => {
                 self.active_s = idx;
                 self.init_sub();
+                self.seek_to_current();
             }
             PlayerCommand::ResizeVideo(w, h, b) => {
                 self.target_size = (w, h, b);

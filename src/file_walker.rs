@@ -46,7 +46,13 @@ pub fn spawn_file_worker(
                     match kind.matcher_type() {
                         infer::MatcherType::Audio => FileType::Audio,
                         infer::MatcherType::Video => FileType::Video,
-                        infer::MatcherType::Image => FileType::Image,
+                        infer::MatcherType::Image => {
+                            if is_animated_image(file.path(), kind.extension()) {
+                                FileType::AnimatedImage
+                            } else {
+                                FileType::Image
+                            }
+                        },
                         _ => FileType::Other,
                     }
                 };
@@ -73,4 +79,25 @@ pub fn spawn_file_worker(
         }
         *FILE_SEARCH_CURRENTLY.lock().unwrap() = None;
     }), rx)
+}
+
+
+fn is_animated_image(path: &std::path::Path, ext: &str) -> bool {
+    match ext {
+        "gif" => true,
+        "webp" | "png" | "avif" => {
+            let Ok(mut f) = std::fs::File::open(path) else { return false };
+            let mut buf = [0u8; 4096];
+            let Ok(n) = std::io::Read::read(&mut f, &mut buf) else { return false };
+            let header = &buf[..n];
+
+            match ext {
+                "webp" => header.windows(4).any(|w| w == b"ANIM" || w == b"ANMF"),
+                "png" => header.windows(4).any(|w| w == b"acTL"),
+                "avif" => header.windows(4).any(|w| w == b"avis"),
+                _ => false,
+            }
+        }
+        _ => false,
+    }
 }
