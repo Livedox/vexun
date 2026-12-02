@@ -27,6 +27,20 @@ export component BigFileDisplay inherits Rectangle {
                 image-fit: contain;
             }
     
+            HorizontalLayout {
+                for subtitle in AppState.subtitles : VerticalLayout {
+                    alignment: end;
+                    for part in subtitle.parts : Text {
+                        text: part.text;
+                        color: part.has-color ? part.color : white;
+                        stroke: black;
+                        stroke-width: 1px;
+                        font-size: 20px;
+                    }
+                    Text {text: AppState.subtitles.length;}
+                }
+            }
+
             PlayerControls {
                 audio-tracks: AppState.audio-tracks;
                 subtitle-tracks: AppState.subtitle-tracks;

@@ -245,7 +245,7 @@ export component PlayerControls inherits Rectangle {
             }
 
 
-            Rectangle {
+            if root.audio-tracks.length > 1 : Rectangle {
                 width: 36px;
                 height: 36px;
                 border-radius: 8px;
@@ -277,7 +277,7 @@ export component PlayerControls inherits Rectangle {
             }
 
 
-            Rectangle {
+            if root.subtitle-tracks.length != 0 : Rectangle {
                 width: 36px;
                 height: 36px;
                 border-radius: 8px;

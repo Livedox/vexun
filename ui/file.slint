@@ -6,6 +6,8 @@ import { FileData } from "file-data.slint";
 import { AppState } from "app-state.slint";
 import { LinkText } from "link-text.slint";
 import { ImageButton } from "image-button.slint";
+import { SmallTimeline } from "small-timeline.slint";
+import { Sound } from "sound.slint";
 
 
 export component FileDisplay inherits Rectangle {
@@ -16,32 +18,37 @@ export component FileDisplay inherits Rectangle {
     };
     in property <int> file-idx;
 
-    property <bool> has-image: touch.has-hover && 
+    property <bool> hovered: touch.has-hover ||
+        timeline.hovered || sound.hovered ||
+        name.hovered || fast-copy.hovered || copy.hovered;
+
+    property <bool> has-image: hovered && 
         file.type == FileType.Image && file.id == AppState.image-id;
-    property <bool> has-audio: touch.has-hover && 
+    property <bool> has-audio: hovered && 
         file.type == FileType.Audio && file.id == AppState.audio-id;
-    property <bool> has-video: touch.has-hover &&
+    property <bool> has-video: hovered &&
         file.type == FileType.Video && file.id == AppState.video-id;
 
     property <bool> detailed-preview: has-image|| has-audio || has-video;
     property <bool> has-small-audio: file.has-audio-preview && !detailed-preview;
     property <bool> has-preview: !has-small-audio && !detailed-preview;
 
+
+    changed hovered => {
+        if (hovered) {
+            AppState.start-hover-file(file-idx);
+        } else {
+            AppState.stop-hover-file(file-idx);
+        }
+    }
+
     touch := TouchArea {
         mouse-cursor: pointer;
-
-        changed has-hover => {
-            if (self.has-hover) {
-                AppState.start-hover-file(file-idx);
-            } else {
-                AppState.stop-hover-file(file-idx);
-            }
-        }
     }
 
     width: 100%;
     height: 108px;
-    background: touch.has-hover ? Colors.tertiary-container : Colors.surface-container-high;
+    background: hovered ? Colors.tertiary-container : Colors.surface-container-high;
     
     HorizontalLayout {
         if has-small-audio : Rectangle {
@@ -102,6 +109,8 @@ export component FileDisplay inherits Rectangle {
             width: 192px;
             height: 108px;
             Image {
+                width: 100%;
+                height: 100%;
                 source: AppState.video-frame;
                 image-fit: contain;
             }
@@ -116,7 +125,7 @@ export component FileDisplay inherits Rectangle {
                 vertical-stretch: 0;
 
                 HorizontalLayout {
-                    LinkText {
+                    name := LinkText {
                         text: file.name;
                         text-color: Colors.on-tertiary;
                         font-size: 20px;
@@ -125,14 +134,14 @@ export component FileDisplay inherits Rectangle {
                     }
 
                     HorizontalLayout {
-                        ImageButton {
+                        fast-copy := ImageButton {
                             icon: @image-url("../assets/copy-fast.svg");
                             width: 40px;
                             height: 40px;
                             colorize: Colors.primary;
                             clicked => {AppState.fast-copy(file-idx)}
                         }
-                        ImageButton {
+                        copy := ImageButton {
                             icon: @image-url("../assets/copy.svg");
                             width: 40px;
                             height: 40px;
@@ -148,10 +157,29 @@ export component FileDisplay inherits Rectangle {
                     font-size: 16px;
                     overflow: elide;
                 }
+
+                HorizontalLayout {
+                    timeline := SmallTimeline {
+                        visible: has-audio || has-video;
+                        slider-color: Colors.tertiary;
+                        position-ms: AppState.media-time;
+                        duration-ms: AppState.media-duration;
+                        paused: AppState.paused;
+                        seek(v) => {AppState.seek(v);}
+                        play-pause => {AppState.play-pause();}
+                    }
+                    Rectangle { width: 20px; }
+                    sound := Sound {
+                        visible: has-audio || has-video;
+                        show-text-volume: false;
+                        sound-color: Colors.tertiary;
+                        volume: AppState.audio-volume;
+                        set-volume(v) => {AppState.set-volume(v)}
+                        toggle-mute => {AppState.toggle-mute()}
+                    }
+                }
             }
         }
     }
-
-    
 
 }

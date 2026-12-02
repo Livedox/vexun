@@ -67,14 +67,14 @@ pub enum PlayerCommand {
         id: i32,
         path: PathBuf,
         audio_only: bool,
-        target_video_size: (u32, u32),
+        target_video_size: (u32, u32, bool),
         target_sample_rate: u32,
     },
     Seek(i64),
     SelectVideoTrack(Option<usize>),
     SelectAudioTrack(Option<usize>),
     SelectSubtitleTrack(Option<usize>),
-    ResizeVideo(u32, u32),
+    ResizeVideo(u32, u32, bool),
     SetSampleRate(u32),
     WakeUp,
     Shutdown,
@@ -167,7 +167,7 @@ impl MediaEngine {
                 active_s: None,
                 sub_dec: None,
                 audio_only: false,
-                target_size: (0, 0),
+                target_size: (0, 0, false),
                 target_rate: 48000,
                 eof: false,
             }
@@ -206,7 +206,7 @@ struct Demuxer {
     active_s: Option<usize>,
     sub_dec: Option<ffmpeg::decoder::Subtitle>,
     audio_only: bool,
-    target_size: (u32, u32),
+    target_size: (u32, u32, bool),
     target_rate: u32,
     eof: bool,
     id: i32,
@@ -358,9 +358,9 @@ impl Demuxer {
                 self.active_s = idx;
                 self.init_sub();
             }
-            PlayerCommand::ResizeVideo(w, h) => {
-                self.target_size = (w, h);
-                let _ = self.v_tx.send(VideoMsg::Resize(w, h));
+            PlayerCommand::ResizeVideo(w, h, b) => {
+                self.target_size = (w, h, b);
+                let _ = self.v_tx.send(VideoMsg::Resize(w, h, b));
             }
             PlayerCommand::WakeUp => {},
             PlayerCommand::Close => {
@@ -483,6 +483,7 @@ impl Demuxer {
                     s.time_base(),
                     self.target_size.0,
                     self.target_size.1,
+                    self.target_size.2,
                 ));
             }
         }
@@ -524,11 +525,28 @@ impl Demuxer {
         let mut sub = ffmpeg::Subtitle::new();
         if dec.decode(packet, &mut sub).is_ok() {
             let start_us = pts_to_us(packet.pts().unwrap_or(0), s.time_base());
-            let dur_us = (sub.end() as i64 - sub.start() as i64) * 1_000;
+            let dur_us = if sub.end() > sub.start() {
+                (sub.end() as i64 - sub.start() as i64) * 1_000
+            } else if packet.duration() > 0 {
+                pts_to_us(packet.duration(), s.time_base())
+            } else {
+                3_000_000
+            };
+
             for rect in sub.rects() {
                 let text = match rect {
                     ffmpeg::subtitle::Rect::Text(t) => t.get().to_string(),
-                    ffmpeg::subtitle::Rect::Ass(a) => a.get().to_string(),
+                    ffmpeg::subtitle::Rect::Ass(a) => {
+                        let s = a.get().to_string();
+                        let r = if s.starts_with("Dialogue:") ||
+                            s.starts_with("Comment:")
+                        {
+                            s.splitn(10, ',').nth(9).unwrap_or(&s)
+                        } else {
+                            s.splitn(9, ',').nth(8).unwrap_or(&s)
+                        };
+                        r.to_string()
+                    },
                     _ => continue,
                 };
                 let _ = self.sub_tx.try_send(SubtitleEvent {

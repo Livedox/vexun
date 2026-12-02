@@ -5,8 +5,9 @@ import { Slider } from "slider.slint";
 export component Sound inherits HorizontalLayout {
     in property <int> volume: 80;
     in property <bool> muted: false;
-
-    in property <bool> compact: false;
+    in property <brush> sound-color: Colors.primary;
+    in property <bool> show-text-volume: true;
+    out property <bool> hovered: img.hovered || slider.hovered;
 
     callback set-volume(int);
     callback toggle-mute();
@@ -14,25 +15,25 @@ export component Sound inherits HorizontalLayout {
     private property <int> shown-volume: muted ? 0 : volume;
 
 
-    ImageButton {
+    img := ImageButton {
         icon: root.muted || root.volume == 0 ? @image-url("../assets/volume-mute.svg")
             : root.volume < 30 ? @image-url("../assets/volume-low.svg")
             : root.volume < 70 ? @image-url("../assets/volume-medium.svg")
             : @image-url("../assets/volume-high.svg");
-        colorize: Colors.primary;
+        colorize: sound-color;
         clicked => {root.toggle-mute()}
     }
 
     Rectangle {width: 12px;}
 
-    Slider {
-        width: root.compact ? 80px : 100px;
+    slider := Slider {
+        fill-color: sound-color;
+        thumb-color: sound-color;
         value: root.shown-volume;
-        track-height: root.compact ? 2px : 4px;
-        thumb-size: root.compact ? 0px : 12px;
-        thumb-border-width: root.compact ? 0px : 0px;
+        thumb-size: 12px;
+        thumb-border-width: 0px;
         show-thumb-shadow: false;
-        hit-height: root.compact ? 20px : 24px;
+        hit-height: 24px;
         buffered: -1;
 
         changed(v) => {
@@ -41,7 +42,7 @@ export component Sound inherits HorizontalLayout {
         }
     }
 
-    if !root.compact : Text {
+    if show-text-volume : Text {
         text: root.shown-volume + "%";
         color: Colors.on-surface-variant;
         font-size: 11px;

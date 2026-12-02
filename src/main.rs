@@ -24,6 +24,7 @@ use crate::file_model::FileModel;
 use crate::media_engine::{MediaEngine, PlayerCommand};
 use crate::file_walker::{FILE_SEARCH_CURRENTLY, spawn_file_worker};
 
+pub mod utils;
 pub mod config;
 pub mod audio;
 pub mod media_clock;

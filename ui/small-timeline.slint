@@ -1,0 +1,52 @@
+import { IconButton, ImageButton } from "image-button.slint";
+import { Colors } from "colors.slint";
+import { Slider } from "slider.slint";
+
+export component SmallTimeline inherits Rectangle {
+    in property <int> position-ms: 0;
+    in property <int> duration-ms: 0;
+    in property <brush> slider-color: Colors.primary;
+    in-out property <bool> is-enabled: true;
+    in property <bool> paused: false;
+    out property <bool> hovered: img.hovered || slider.hovered;
+
+    callback seek(int);
+    callback play-pause();
+
+    in-out property <int> drag-position-ms: -1;
+
+    height: 28px;
+
+    HorizontalLayout {
+        spacing: 4px;
+
+        img := ImageButton {
+            icon: root.paused ? @image-url("../assets/play.svg")
+                              : @image-url("../assets/pause.svg");
+            colorize: slider-color;
+            clicked => { root.play-pause(); }
+        }
+
+        slider := Slider {
+            fill-color: slider-color;
+            thumb-color: slider-color;
+
+            horizontal-stretch: 1;
+            height: parent.height;
+
+            max: Math.max(root.duration-ms, 1);
+            value: root.drag-position-ms >= 0
+                ? root.drag-position-ms
+                : root.position-ms;
+            enabled: root.is-enabled && root.duration-ms > 0;
+
+            changed(ms) => {
+                root.drag-position-ms = ms;
+                root.seek(ms);
+            }
+            drag-finished(ms) => {
+                root.drag-position-ms = -1;
+            }
+        }
+    }
+}

@@ -25,6 +25,7 @@ export component ImageButton inherits Rectangle {
     }
 
     touch := TouchArea {
+        mouse-cursor: pointer;
         enabled: root.enabled;
         clicked => { root.clicked(); }
     }

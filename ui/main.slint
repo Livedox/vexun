@@ -11,7 +11,15 @@ import { ThemeColor } from "./setting/color-swatch.slint";
 import { FileApi } from "./main-screen/file-drop.slint";
 import { Files } from "files.slint";
 import { LangOption } from "lang-option.slint";
-import { SortMode, FilterMode, TrackInfo } from "types.slint";
+import {
+    SortMode,
+    FilterMode,
+    TrackInfo,
+    KaraokeKind,
+    SubtitleTextFormat,
+    SubtitleTextPart,
+    CurrentSubtitle,
+} from "types.slint";
 
 export {
     AppState,
@@ -25,6 +33,10 @@ export {
     SortMode,
     FilterMode,
     TrackInfo,
+    SubtitleTextPart,
+    SubtitleTextFormat,
+    KaraokeKind,
+    CurrentSubtitle,
 }
 
 export component MainWindow inherits Window {

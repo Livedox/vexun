@@ -1,7 +1,7 @@
 import { ThemeColor } from "./setting/color-swatch.slint";
 import { ThemeMode } from "./setting/theme-mod.slint";
 import { LangOption } from "lang-option.slint";
-import { FilterMode, SortMode, TrackInfo } from "types.slint";
+import { FilterMode, SortMode, TrackInfo, SubtitleTextPart, CurrentSubtitle } from "types.slint";
 
 export enum AppScreen {
     Setting,
@@ -37,7 +37,7 @@ export global AppState {
     in property <image> video-frame;
     in property <int> video-id: -1;
 
-    in property <[string]> subtitles;
+    in property <[CurrentSubtitle]> subtitles;
     in property <int> subtitles-id: -1;
 
     in property <image> image;

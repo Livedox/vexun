@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use slint::{ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, ToSharedString, VecModel, Weak};
+use slint::{Color, ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, ToSharedString, VecModel, Weak};
 
 use crate::audio::AudioEngine;
 use crate::config::{self, Config, ConfigStore, SUPPORTED_LANGS};
@@ -13,7 +13,7 @@ use crate::file_model::FileModel;
 use crate::file_walker::{FILE_SEARCH_CURRENTLY, spawn_file_worker};
 use crate::media_clock::MediaClock;
 use crate::media_engine::{MediaEngine, MediaOutputs, PlayerCommand, PlayerEvent};
-use crate::{AppScreen, AppState, Colors, FileType, FilesView, FilterMode, LangOption, MainWindow, SortMode, ThemeColor, ThemeMode, TrackInfo};
+use crate::{AppScreen, AppState, Colors, CurrentSubtitle, FileType, FilesView, FilterMode, KaraokeKind, LangOption, MainWindow, SortMode, SubtitleTextFormat, SubtitleTextPart, ThemeColor, ThemeMode, TrackInfo};
 
 
 #[derive(Default)]
@@ -178,6 +178,8 @@ pub struct AppController {
     pub media_data: MediaData,
     pub copy_path: RefCell<Option<PathBuf>>,
 
+    pub subtitles_model: Rc<VecModel<CurrentSubtitle>>,
+    pub subtitles: RefCell<VecDeque<(i32, i64, i64, Vec<SubtitleTextPart>)>>,
     pub audio: RefCell<AudioEngine>,
 }
 
@@ -214,6 +216,10 @@ impl AppController {
         state.set_audio_tracks(
             ModelRc::from(media_data.audio_tracks.clone()));
 
+        let subtitles_model = Rc::new(VecModel::default());
+        state.set_subtitles(ModelRc::from(subtitles_model.clone()));
+
+
         Rc::new(Self {
             ui: ui.as_weak(),
             config: RefCell::new(config_store),
@@ -232,12 +238,18 @@ impl AppController {
             media_outputs,
             audio: RefCell::new(audio),
             copy_path: RefCell::new(None),
+            subtitles_model,
+            subtitles: RefCell::new(VecDeque::new()),
 
             media_data,
         })
     }
 
-    pub fn open_file_at(&self, idx: i32, video_preview_size: (u32, u32)) {
+    pub fn open_file_at(
+        &self,
+        idx: i32,
+        video_preview_size: (u32, u32, bool)
+    ) {
         let Some(ui) = self.ui.upgrade() else { return };
         let state = ui.global::<AppState>();
 
@@ -278,7 +290,7 @@ impl AppController {
                     id,
                     path: path_str.into(),
                     audio_only: true,
-                    target_video_size: (0, 0),
+                    target_video_size: (0, 0, false),
                     target_sample_rate: self.sample_rate,
                 });
             }
@@ -306,19 +318,19 @@ impl AppController {
 
     pub fn next_file(&self) {
         let next = self.current_file_idx.get() + 1;
-        self.open_file_at(next, (0, 0));
+        self.open_file_at(next, (0, 0, false));
     }
 
     pub fn view_file(&self, id: i32) {
         if let Some(ui) = self.ui.upgrade() {
             ui.global::<AppState>().set_files_view(FilesView::One);
         }
-        self.open_file_at(id, (0, 0));
+        self.open_file_at(id, (0, 0, false));
     }
 
     pub fn start_hover(&self, idx: i32) {
         self.hovered_idx.set(idx);
-        self.open_file_at(idx, (192, 108));
+        self.open_file_at(idx, (192, 108, true));
     }
 
     pub fn stop_hover(&self, idx: i32) {
@@ -386,8 +398,73 @@ impl AppController {
             state.set_video_id(frame.id);
         }
 
-        if let Ok(subs) = self.media_outputs.subtitles.try_recv() {
-            println!("{:?}", subs);
+        let mut subtitles = self.subtitles.borrow_mut();
+        if let Ok(sub) = self.media_outputs.subtitles.try_recv() {
+            let res = subtitler::ass::parse_ass_tags(&sub.text)
+                .into_iter().map(|part| {
+                    let format = SubtitleTextFormat {
+                        bold: part.bold(),
+                        italic: part.italic(),
+                        underline: part.underline(),
+                    };
+
+                    let voice = part.voice.unwrap_or_default();
+                    let karaoke_dur = part.karaoke
+                        .map(|k| (k.duration_cs*10) as i32)
+                        .unwrap_or(0);
+                    let karaoke_kind = part.karaoke
+                        .map(|k| {
+                            match k.kind {
+                                subtitler::model::KaraokeKind::K => KaraokeKind::K,
+                                subtitler::model::KaraokeKind::Kf => KaraokeKind::Kf,
+                                subtitler::model::KaraokeKind::Ko => KaraokeKind::Ko,
+                            }
+                        })
+                        .unwrap_or(KaraokeKind::None);
+                    let has_color = part.color.is_some();
+                    let color = part.color
+                        .and_then(|c| {hex_to_color(&c)})
+                        .unwrap_or(Color::from_rgb_u8(255, 255, 255));
+                    SubtitleTextPart {
+                        text: part.text.to_shared_string(),
+                        format,
+                        voice: voice.to_shared_string(),
+                        karaoke_dur,
+                        karaoke_kind,
+                        has_color,
+                        color,
+                    }
+                })
+                .collect::<Vec<SubtitleTextPart>>();
+            subtitles.push_back((sub.id, sub.start_us, sub.end_us, res));
+        }
+
+        let mut current_sub = None;
+        while let Some(&(_, start, end, _)) = subtitles.front() {
+            if start <= now_us && end >= now_us {
+                current_sub = subtitles.pop_front()
+                    .map(|(id, start, end, b)| (id, start, end, b));
+            } else {
+                break;
+            }
+        }
+
+        if let Some((id, start, end, sub)) = current_sub {
+            self.subtitles_model.push(CurrentSubtitle {
+                id,
+                start: (start/1000) as i32,
+                end: (end/1000) as i32,
+                parts: ModelRc::from(Rc::new(VecModel::from(sub))),
+            });
+            state.set_subtitles_id(id);
+        }
+
+        for row in 0..self.subtitles_model.row_count() {
+            let mut remove = false;
+            if let Some(data) = self.subtitles_model.row_data(row) {
+                remove = data.end as i64 *1000 < now_us;
+            }
+            if remove {self.subtitles_model.remove(row);}
         }
 
         let mut audio = self.audio.borrow_mut();
@@ -685,5 +762,26 @@ pub fn unique_path(path: impl AsRef<Path>) -> PathBuf {
             return candidate;
         }
         counter += 1;
+    }
+}
+
+fn hex_to_color(hex: &str) -> Option<Color> {
+    let hex = hex.trim_start_matches('#');
+
+    match hex.len() {
+        6 => {
+            let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
+            let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
+            let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
+            Some(Color::from_rgb_u8(r, g, b))
+        }
+        8 => {
+            let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
+            let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
+            let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
+            let a = u8::from_str_radix(&hex[6..8], 16).ok()?;
+            Some(Color::from_argb_u8(a, r, g, b))
+        }
+        _ => None,
     }
 }

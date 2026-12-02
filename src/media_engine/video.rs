@@ -18,6 +18,7 @@ use crate::audio::AudioEngine;
 use crate::media_clock::MediaClock;
 use crate::media_engine::utils::{pts_to_us, strip_stride};
 use crate::media_engine::{MediaEngine, PlayerCommand};
+use crate::utils::fit_size;
 
 pub struct DecodedVideoFrame {
     pub id: i32,
@@ -28,9 +29,9 @@ pub struct DecodedVideoFrame {
 }
 
 pub enum VideoMsg {
-    Open(i32, ffmpeg::codec::Parameters, ffmpeg::Rational, u32, u32),
+    Open(i32, ffmpeg::codec::Parameters, ffmpeg::Rational, u32, u32, bool),
     Packet(ffmpeg::Packet, u64),
-    Resize(u32, u32),
+    Resize(u32, u32, bool),
     Flush,
 }
 
@@ -45,7 +46,7 @@ pub fn run_video_worker(
     let mut id = -1;
 
     while let Ok(msg) = rx.recv() {match msg {
-        VideoMsg::Open(new_id, params, tb, req_w, req_h) => {
+        VideoMsg::Open(new_id, params, tb, req_w, req_h, f) => {
             id = new_id;
             let Ok(mut ctx) = ffmpeg::codec::context::Context::from_parameters(params) else {continue;};
             ctx.set_threading(ffmpeg::threading::Config {
@@ -53,8 +54,9 @@ pub fn run_video_worker(
                 count: 0,
             });
             let Ok(dec) = ctx.decoder().video() else {continue};
-            let w = if req_w == 0 { dec.width() } else { req_w };
-            let h = if req_h == 0 { dec.height() } else { req_h };
+            let (w, h) = if f {fit_size(dec.width(), dec.height(), req_w, req_h)} else {(req_w, req_h)};
+            let w = if w == 0 { dec.width() } else { w };
+            let h = if h == 0 { dec.height() } else { h };
             if let Ok(scaler) = SwsContext::get(
                 dec.format(),
                 dec.width(),
@@ -62,13 +64,14 @@ pub fn run_video_worker(
                 Pixel::RGBA,
                 w,
                 h,
-                Flags::FAST_BILINEAR,
+                Flags::BILINEAR,
             ) {
                 state = Some((dec, scaler, tb));
             }
         }
-        VideoMsg::Resize(w, h) => {
+        VideoMsg::Resize(w, h, p) => {
             let Some((dec, scaler, _)) = &mut state else {continue};
+            let (w, h) = if p {fit_size(dec.width(), dec.height(), w, h,)} else {(w, h)};
             if w > 0 && h > 0 {
                 let _ = scaler.cached(
                     dec.format(),
@@ -77,7 +80,7 @@ pub fn run_video_worker(
                     Pixel::RGBA,
                     w,
                     h,
-                    Flags::FAST_BILINEAR,
+                    Flags::BILINEAR,
                 );
             }
         }

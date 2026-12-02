@@ -19,6 +19,8 @@ export component Slider inherits Rectangle {
 
     in property <bool> live-update: true;
 
+    out property <bool> hovered: touch.has-hover;
+
     callback changed(int);
     callback drag-started();
     callback drag-finished(int);

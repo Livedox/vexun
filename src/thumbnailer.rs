@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::thread::{self, JoinHandle};
 
 use crate::media_engine::utils::compute_bars;
+use crate::utils::fit_dimensions;
 
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -578,20 +579,3 @@ fn calculate_contrast_score(rgba: &[u8], width: u32, height: u32) -> f32 {
 }
 
 
-fn fit_dimensions(src_w: u32, src_h: u32, max_size: u32) -> (u32, u32) {
-    if src_w == 0 || src_h == 0 || max_size == 0 {
-        return (1, 1);
-    }
-    if src_w <= max_size && src_h <= max_size {
-        return (src_w, src_h);
-    }
-    if src_w >= src_h {
-        let dst_w = max_size;
-        let dst_h = ((src_h as f64 / src_w as f64) * max_size as f64).round().max(1.0) as u32;
-        (dst_w, dst_h)
-    } else {
-        let dst_h = max_size;
-        let dst_w = ((src_w as f64 / src_h as f64) * max_size as f64).round().max(1.0) as u32;
-        (dst_w, dst_h)
-    }
-}

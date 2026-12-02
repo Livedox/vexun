@@ -5,6 +5,8 @@ export component LinkText inherits Rectangle {
     in property <color> text-color: Colors.on-surface;
     in property <length> font-size: 14px;
     in property <TextOverflow> overflow: clip;
+    out property <bool> hovered: touch.has-hover;
+
     callback clicked <=> touch.clicked;
 
     width: label.width;

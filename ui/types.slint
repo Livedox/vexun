@@ -17,3 +17,33 @@ export struct TrackInfo {
     title: string,
     lang: string,
 }
+
+export enum KaraokeKind {
+    None,
+    K,
+    Kf,
+    Ko,
+}
+
+export struct SubtitleTextFormat {
+    bold: bool,
+    italic: bool,
+    underline: bool,
+}
+
+export struct SubtitleTextPart {
+    text: string,
+    format: SubtitleTextFormat,
+    color: color,
+    has_color: bool,
+    voice: string,
+    karaoke_kind: KaraokeKind,
+    karaoke_dur: int, // ms
+}
+
+export struct CurrentSubtitle {
+    id: int,
+    start: int,
+    end: int,
+    parts: [SubtitleTextPart],
+}
