@@ -2,29 +2,29 @@ import { ListView, Button, LineEdit } from "std-widgets.slint";
 import { FileDisplay } from "file.slint";
 import { FileType } from "file-type.slint";
 import { Colors } from "colors.slint";
-import { AppState, AppScreen, FilesView } from "app-state.slint";
+import { AppState } from "state.slint";
 import { BigFileDisplay } from "big-file.slint";
 import { FileData } from "file-data.slint";
 import { ImageButton } from "image-button.slint";
-import { SortMode, FilterMode } from "types.slint";
+import { SortMode, FilterMode, FilesLayout, AppScreen } from "types.slint";
 import { LinkText } from "link-text.slint";
 
 
 export component FileList inherits Rectangle {
     in property <[FileData]> files;
-    property <int> scroll: AppState.scroll-to-index;
+    property <int> scroll: AppState.scroll-to-row;
 
     init => {
         if (root.scroll >= 0 && root.scroll < root.files.length) {
             list.ensure-row-visible(root.scroll, ScrollBehavior.instant);
-            AppState.scroll-to-index = -1;
+            AppState.scroll-to-row = -1;
         }
     }
 
     changed scroll => {
         if (scroll >= 0 && scroll < root.files.length) {
             list.ensure-row-visible(scroll, ScrollBehavior.instant);
-            AppState.scroll-to-index = -1;
+            AppState.scroll-to-row = -1;
         }
     }
 
@@ -55,25 +55,25 @@ export component Files inherits Rectangle {
                     text: @tr("Back");
                     text-color: Colors.primary;
                     clicked => { 
-                        if AppState.files-view == FilesView.List {
-                            AppState.change-screen(AppScreen.Main);
+                        if AppState.layout == FilesLayout.List {
+                            AppState.set-screen(AppScreen.Main);
                         }
-                        if AppState.files-view == FilesView.One {
-                            AppState.change-file-view(FilesView.List);
+                        if AppState.layout == FilesLayout.Single {
+                            AppState.set-layout(FilesLayout.List);
                         }
                     }
                 }
                 Text {
-                    text: root.files[AppState.current-file-idx].name;
+                    text: root.files[AppState.active-file-row].name;
                     color: Colors.on-tertiary-container;
                 }
                 VerticalLayout {
                     Text {
-                        text: AppState.current-file-idx + "/" + files.length;
+                        text: AppState.active-file-row + "/" + files.length;
                         color: Colors.on-tertiary-container;
                     }
                     Text {
-                        text: AppState.file-searched;
+                        text: AppState.scanning-path;
                         color: Colors.on-tertiary-container;
                     }
                 }
@@ -85,15 +85,15 @@ export component Files inherits Rectangle {
             }
         }
 
-        if AppState.files-view == FilesView.List : FileList {
+        if AppState.layout == FilesLayout.List : FileList {
             files: root.files;
         }
 
-        if AppState.files-view == FilesView.One : Rectangle {
+        if AppState.layout == FilesLayout.Single : Rectangle {
             vertical-stretch: 1;
 
             BigFileDisplay {
-                file: root.files[AppState.current-file-idx];
+                file: root.files[AppState.active-file-row];
                 width: 100%;
                 height: 100%;
             }
@@ -215,20 +215,24 @@ export component Files inherits Rectangle {
                 }
 
 
-                if AppState.files-view == FilesView.One : HorizontalLayout {
+                if AppState.layout == FilesLayout.Single : HorizontalLayout {
                     ImageButton {
                         icon: @image-url("../assets/copy-fast.svg");
                         width: 26px;
                         height: 26px;
                         colorize: Colors.primary;
-                        clicked => {AppState.fast-copy(AppState.current-file-idx)}
+                        clicked => {AppState.copy-to-last-folder(
+                            root.files[AppState.active-file-row].id
+                        )}
                     }
                     ImageButton {
                         icon: @image-url("../assets/copy.svg");
                         width: 26px;
                         height: 26px;
                         colorize: Colors.primary;
-                        clicked => {AppState.copy(AppState.current-file-idx)}
+                        clicked => {AppState.copy-to-last-folder(
+                            root.files[AppState.active-file-row].id
+                        )}
                     }
                 }
             }
@@ -237,7 +241,7 @@ export component Files inherits Rectangle {
                 placeholder-text: "Search...";
                 width: 180px;
                 edited(text) => {
-                    AppState.set_filter_string(text);
+                    AppState.set-search-query(text);
                 }
             }
 

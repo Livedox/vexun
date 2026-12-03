@@ -1,12 +1,12 @@
 import { ListView } from "std-widgets.slint";
 import { Colors } from "colors.slint";
-import { AppState } from "app-state.slint";
+import { SettingsState } from "state.slint";
 import { LangOption } from "lang-option.slint";
 
 export component LanguageSelector inherits Rectangle {
-    property <[LangOption]> options: AppState.supported_langs;
-    property <string> selected-code: AppState.active-lang;
-    property <string> selected-label: AppState.active-lang;
+    property <[LangOption]> options: SettingsState.supported_langs;
+    property <string> selected-code: SettingsState.active-lang-code;
+    property <string> selected-label: SettingsState.active-lang-label;
     callback language-changed(string);
 
     width: 200px;
@@ -102,7 +102,7 @@ export component LanguageSelector inherits Rectangle {
                         clicked => {
                             root.selected-code = option.code;
                             root.selected-label = option.label;
-                            AppState.set_lang(option.code);
+                            SettingsState.set_lang(option.code);
                             popup.close();
                         }
                     }

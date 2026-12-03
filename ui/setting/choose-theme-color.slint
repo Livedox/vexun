@@ -1,5 +1,5 @@
 import { ThemeColorSwatch, ThemeColor } from "color-swatch.slint";
-import { AppState } from "../app-state.slint";
+import { SettingsState } from "../state.slint";
 
 struct Color {
     color: color,
@@ -42,8 +42,8 @@ export component ThemeColor inherits Rectangle {
         for obj in root.colors : ThemeColorSwatch {
             swatch-color: obj.color;
             is-wallpaper: obj.is-wallpaper;
-            selected: obj.theme == AppState.theme-color;
-            clicked => {AppState.set_theme_color(obj.theme)}
+            selected: obj.theme == SettingsState.theme-color;
+            clicked => {SettingsState.set_theme_color(obj.theme)}
         }
     }
 }

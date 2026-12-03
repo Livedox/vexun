@@ -1,0 +1,97 @@
+import { ThemeColor } from "./setting/color-swatch.slint";
+import { ThemeMode } from "./setting/theme-mod.slint";
+import { LangOption } from "lang-option.slint";
+import { FilterMode, SortMode, TrackInfo, CurrentSubtitle, AppScreen, FilesLayout } from "types.slint";
+
+
+export global AppState {
+    in-out property <AppScreen> screen: AppScreen.Main;
+    in-out property <FilesLayout> layout: FilesLayout.List;
+    in-out property <int> active-file-row: 0;
+    in property <int> scroll-to-row: -1;
+
+    in property <string> scanning-path;
+    in-out property <[string]> recent-paths;
+
+    in property <FilterMode> filter-mode: {
+        audio: true,
+        image: true,
+        animated-image: true,
+        video: true,
+    };
+    in property <SortMode> sort-mode: SortMode.None;
+    in property <string> search-query;
+
+    callback notify(string);
+
+    callback open-recent-folder(string);
+    callback set-screen(AppScreen);
+    callback set-layout(FilesLayout);
+    callback open-file(int);
+    callback next-file();
+    callback prev-file();
+
+
+    callback hover-preview-start(int);
+    callback hover-preview-end(int);
+
+
+    callback set-sort-mode(SortMode);
+    callback set-filter-mode(FilterMode);
+    callback set-search-query(string);
+
+
+    callback copy-to-folder(int);
+    callback copy-to-last-folder(int);
+    callback open-external-link(string);
+}
+
+
+export global PlayerState {
+    in property <int> media-id: -1;
+    in property <int> video-id: -1;
+    in property <int> subtitle-id: -1;
+    in property <int> audio-id: -1;
+    in property <int> image-id: -1;
+
+    in-out property <bool> paused: false;
+    in-out property <float> duration-ms: 0.0;
+    in-out property <float> position-ms: 0.0;
+    in-out property <int> volume: 0;
+
+    in property <image> video-frame;
+    in property <image> image-frame;
+    in property <[CurrentSubtitle]> subtitles;
+    in-out property <[float]> spectrum-bars: [
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+    ];
+
+    in property <[TrackInfo]> audio-tracks;
+    in property <[TrackInfo]> subtitle-tracks;
+
+
+    callback toggle-pause();
+    callback seek-ms(int);
+    callback skip-backward();
+    callback skip-forward();
+    callback set-volume(int);
+    callback toggle-mute();
+    callback select-audio-track(int);
+    callback select-subtitle-track(int);
+}
+
+
+export global SettingsState {
+    in property <ThemeColor> theme-color: ThemeColor.Peach;
+    in property <ThemeMode> theme-mode: ThemeMode.System;
+    in property <[LangOption]> supported-langs;
+    in property <string> active-lang-code: "en";
+    in property <string> active-lang-label: "English";
+
+    callback set-theme-color(ThemeColor);
+    callback set-theme-mode(ThemeMode);
+    callback set-lang(string);
+}

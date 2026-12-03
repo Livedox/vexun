@@ -65,22 +65,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     file_api.on_browse_file_clicked(bind!(app, || app.browse_folders()));
 
     let state = ui.global::<AppState>();
-    state.on_change_screen(bind!(app, |screen| app.change_screen(screen)));
+    state.on_set_screen(bind!(app, |screen| app.set_screen(screen)));
     state.on_next_file(bind!(app, || app.next_file()));
-    state.on_view_file(bind!(app, |id| app.view_file(id)));
-    state.on_start_hover_file(bind!(app, |idx| app.start_hover(idx)));
-    state.on_stop_hover_file(bind!(app, |idx| app.stop_hover(idx)));
-    state.on_open_recent(bind!(app, |r| app.open_recent(r)));
+    state.on_prev_file(bind!(app, || app.prev_file()));
+    state.on_open_file(bind!(app, |id| app.open_file(id)));
+    state.on_hover_preview_start(
+        bind!(app, |idx| app.hover_preview_start(idx)));
+    state.on_hover_preview_end(bind!(app, |idx| app.hover_preview_end(idx)));
+    state.on_open_recent_folder(bind!(app, |r| app.open_recent_folder(r)));
+    state.on_open_external_link(|link| {let _ = open::that(link.as_str());});
+    state.on_set_sort_mode(bind!(app, |m| app.set_sort_mode(m)));
+    state.on_set_filter_mode(bind!(app, |f| app.set_filter_mode(f)));
+    state.on_set_search_query(bind!(app, |m| app.set_search_query(m)));
+    state.on_set_layout(
+        bind!(app, |v| app.set_layout(v)));
+    state.on_copy_to_folder(bind!(app, |id| app.copy_to_folder(id, false)));
+    state.on_copy_to_last_folder(bind!(app, |id| app.copy_to_folder(id, true)));
+
+    let state = ui.global::<SettingsState>();
     state.on_set_theme_mode(bind!(app, |m| app.set_theme_mode(m)));
     state.on_set_theme_color(bind!(app, |c| app.set_theme_color(c)));
     state.on_set_lang(bind!(app, |l| app.set_lang(l)));
-    state.on_open_link(|link| {let _ = open::that(link.as_str());});
-    state.on_set_sort_mode(bind!(app, |m| app.set_sort_mode(m)));
-    state.on_set_filter_mode(bind!(app, |f| app.set_filter_mode(f)));
-    state.on_set_filter_string(bind!(app, |m| app.set_filter_string(m)));
 
-    state.on_seek(bind!(app, |t| app.seek(t)));
-    state.on_play_pause(bind!(app, || app.play_pause()));
+    let state = ui.global::<PlayerState>();
+    state.on_seek_ms(bind!(app, |t| app.seek_ms(t)));
+    state.on_toggle_pause(bind!(app, || app.toggle_pause()));
     state.on_skip_backward(bind!(app, || app.skip_backward()));
     state.on_skip_forward(bind!(app, || app.skip_forward()));
     state.on_set_volume(bind!(app, |v| app.set_volume(v)));
@@ -89,11 +98,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         bind!(app, |t| app.select_audio_track(t)));
     state.on_select_subtitle_track(
         bind!(app, |t| app.select_subtitle_track(t)));
-    state.on_change_file_view(
-        bind!(app, |v| app.change_file_view(v)));
-    state.on_copy(bind!(app, |id| app.copy(id, false)));
-    state.on_fast_copy(bind!(app, |id| app.copy(id, true)));
-
+    
 
     let render_timer = Timer::default();
     render_timer.start(

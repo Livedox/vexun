@@ -112,6 +112,10 @@ impl MediaPlayerHandler {
         self.clock.start_seek(target);
         let _ = self.cmd_tx.send(PlayerCommand::Seek(target_us.max(0)));
     }
+
+    pub fn seek_to_current(&self) {
+        self.seek(self.clock.time_us().max(0))
+    }
 }
 
 impl Drop for MediaPlayerHandler {

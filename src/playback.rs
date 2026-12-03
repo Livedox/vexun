@@ -13,7 +13,7 @@ use crate::audio::AudioEngine;
 use crate::media_clock::MediaClock;
 use crate::media_engine::{MediaEngine, MediaOutputs, PlayerCommand, PlayerEvent, SubtitleEvent};
 use crate::{
-    AppState, CurrentSubtitle, FileType, KaraokeKind, MainWindow, SubtitleTextFormat,
+    PlayerState, AppState, CurrentSubtitle, FileType, KaraokeKind, MainWindow, SubtitleTextFormat,
     SubtitleTextPart, TrackInfo,
 };
 
@@ -75,12 +75,12 @@ impl PlaybackSession {
         let (bars_tx, bars_rx) = flume::bounded(64);
         let (player, outputs) = MediaEngine::spawn(clock.clone(), producer, bars_tx);
 
-        let state = ui.global::<AppState>();
+        let state = ui.global::<PlayerState>();
         let spectrum_model = Rc::new(VecModel::from(vec![0.0; 32]));
         let subtitles_model = Rc::new(VecModel::default());
         let tracks = MediaTracks::default();
 
-        state.set_audio_bars(ModelRc::from(spectrum_model.clone()));
+        state.set_spectrum_bars(ModelRc::from(spectrum_model.clone()));
         state.set_subtitles(ModelRc::from(subtitles_model.clone()));
         state.set_subtitle_tracks(ModelRc::from(tracks.subtitles.clone()));
         state.set_audio_tracks(ModelRc::from(tracks.audio.clone()));
@@ -109,15 +109,24 @@ impl PlaybackSession {
         kind: FileType,
         preview_size: (u32, u32, bool),
     ) {
+        if self.active_media_id.get() == id {
+            self.player.send(PlayerCommand::ResizeVideo(
+                preview_size.0,
+                preview_size.1,
+                preview_size.2,
+            ));
+            self.player.seek_to_current();
+            return;
+        }
         self.stop();
         self.active_media_id.set(id);
 
-        let state = ui.global::<AppState>();
+        let state = ui.global::<PlayerState>();
         match kind {
             FileType::Image | FileType::AnimatedImage => {
                 let p = Path::new(path_str);
                 if let Some(img) = load_image_smart(p) {
-                    state.set_image(img);
+                    state.set_image_frame(img);
                     state.set_image_id(id);
                 }
             }
@@ -151,7 +160,7 @@ impl PlaybackSession {
     pub fn toggle_pause(&self, ui: &MainWindow) {
         let next = !self.clock.is_paused();
         self.player.set_paused(next);
-        ui.global::<AppState>().set_paused(next);
+        ui.global::<PlayerState>().set_paused(next);
     }
 
     pub fn seek(&self, target_us: i64) {
@@ -164,8 +173,8 @@ impl PlaybackSession {
     pub fn skip_by(&self, ui: &MainWindow, delta_us: i64) {
         let target = (self.clock.time_us() + delta_us).clamp(0, self.duration_us.get().max(0));
         self.seek(target);
-        ui.global::<AppState>()
-            .set_media_time((target as f64 / 1000.0) as f32);
+        ui.global::<PlayerState>()
+            .set_position_ms((target as f64 / 1000.0) as f32);
     }
 
     pub fn select_audio_track(&self, track: i32) {
@@ -181,7 +190,7 @@ impl PlaybackSession {
     }
 
     pub fn tick(&self, ui: &MainWindow) {
-        let state = ui.global::<AppState>();
+        let state = ui.global::<PlayerState>();
         let active_id = self.active_media_id.get();
 
         while let Ok(ev) = self.outputs.events.try_recv() {
@@ -193,8 +202,8 @@ impl PlaybackSession {
                 PlayerEvent::Loaded(meta) if meta.id == active_id => {
                     self.duration_us.set(meta.duration_us);
                     state.set_media_id(meta.id);
-                    state.set_media_duration((meta.duration_us as f64 / 1000.0) as f32);
-                    state.set_media_time(0.0);
+                    state.set_duration_ms((meta.duration_us as f64 / 1000.0) as f32);
+                    state.set_position_ms(0.0);
                     self.tracks.apply(meta.tracks);
                 }
                 PlayerEvent::Loaded(_) => {}
@@ -225,7 +234,7 @@ impl PlaybackSession {
         }
 
         let now_us = self.clock.time_us();
-        state.set_media_time((now_us as f64 / 1000.0) as f32);
+        state.set_position_ms((now_us as f64 / 1000.0) as f32);
 
         let mut queue = self.spectrum_queue.borrow_mut();
         while let Ok(item) = self.spectrum_rx.try_recv() {
@@ -269,7 +278,7 @@ impl PlaybackSession {
                     end: (sub.end_us / 1000) as i32,
                     parts: ModelRc::from(Rc::new(VecModel::from(parts))),
                 });
-                state.set_subtitles_id(sub.id);
+                state.set_subtitle_id(sub.id);
             } else {
                 break;
             }
@@ -302,7 +311,7 @@ fn parse_subtitle_parts(text: &str) -> Vec<SubtitleTextPart> {
                 underline: part.underline(),
             };
             let voice = part.voice.unwrap_or_default().to_shared_string();
-            let karaoke_dur = part
+            let karaoke_dur_ms = part
                 .karaoke
                 .map(|k| (k.duration_cs * 10) as i32)
                 .unwrap_or(0);
@@ -323,7 +332,7 @@ fn parse_subtitle_parts(text: &str) -> Vec<SubtitleTextPart> {
                 text: part.text.to_shared_string(),
                 format,
                 voice,
-                karaoke_dur,
+                karaoke_dur_ms,
                 karaoke_kind,
                 has_color,
                 color,

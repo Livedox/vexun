@@ -254,7 +254,7 @@ impl FileModel {
     }
 
 
-    pub fn set_filter_query(&self, query: &str) {
+    pub fn set_search_query(&self, query: &str) {
         let mut inner = self.inner.borrow_mut();
         inner.filter_text = (!query.is_empty()).then(|| query.to_lowercase());
         inner.rebuild_view();

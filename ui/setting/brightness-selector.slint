@@ -1,5 +1,5 @@
 import { Colors } from "../colors.slint";
-import { AppState } from "../app-state.slint";
+import { SettingsState } from "../state.slint";
 import { ThemeMode } from "theme-mod.slint";
 
 export component BrightnessSelector inherits Rectangle {
@@ -15,7 +15,7 @@ export component BrightnessSelector inherits Rectangle {
             { m: ThemeMode.Dark,   label: @tr("Dark") },
             { m: ThemeMode.System, label: @tr("System") },
         ] : Rectangle {
-            property <bool> active: item.m == AppState.theme-mode;
+            property <bool> active: item.m == SettingsState.theme-mode;
             background: active ? Colors.secondary-container : transparent;
 
             HorizontalLayout {
@@ -34,7 +34,7 @@ export component BrightnessSelector inherits Rectangle {
 
             TouchArea {
                 mouse-cursor: pointer;
-                clicked => {AppState.set_theme_mode(item.m);}
+                clicked => {SettingsState.set_theme_mode(item.m);}
             }
         }
     }

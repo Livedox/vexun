@@ -38,7 +38,7 @@ export struct SubtitleTextPart {
     has_color: bool,
     voice: string,
     karaoke_kind: KaraokeKind,
-    karaoke_dur: int, // ms
+    karaoke_dur_ms: int,
 }
 
 export struct CurrentSubtitle {
@@ -46,4 +46,15 @@ export struct CurrentSubtitle {
     start: int,
     end: int,
     parts: [SubtitleTextPart],
+}
+
+export enum AppScreen {
+    Main,
+    Files,
+    Settings,
+}
+
+export enum FilesLayout {
+    List,
+    Single,
 }

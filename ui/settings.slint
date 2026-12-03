@@ -1,14 +1,15 @@
 import { Colors } from "colors.slint";
 import { LinkText } from "link-text.slint";
 import { M3Button } from "m3button.slint";
-import { AppState, AppScreen } from "app-state.slint";
+import { AppState, SettingsState } from "state.slint";
 import { LanguageSelector } from "language-selector.slint";
 import { BrightnessSelector } from "setting/brightness-selector.slint";
 import { ThemeColor } from "setting/choose-theme-color.slint";
 import { ScrollView } from "std-widgets.slint";
 import { License } from "license.slint";
+import { AppScreen } from "types.slint";
 
-export component Setting inherits Rectangle {
+export component Settings inherits Rectangle {
     property <bool> license;
 
     if !license : HorizontalLayout {
@@ -36,7 +37,7 @@ export component Setting inherits Rectangle {
             }
             LinkText {
                 text: "https://boosty.to/livedox";
-                clicked => {AppState.open-link("https://boosty.to/livedox")}
+                clicked => {AppState.open-external-link("https://boosty.to/livedox")}
                 font-size: 22px;
             }
 
@@ -77,7 +78,7 @@ export component Setting inherits Rectangle {
                     }
                     LinkText {
                         text: "https://github.com/Livedox/vexun";
-                        clicked => {AppState.open-link("https://github.com/Livedox/vexun")}
+                        clicked => {AppState.open-external-link("https://github.com/Livedox/vexun")}
                         font-size: 20px;
                     }
                 }

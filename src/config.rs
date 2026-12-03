@@ -17,8 +17,8 @@ pub struct Config {
     pub theme: Theme,
     pub lang: String,
     pub recent: Vec<String>,
-    pub sound_volume: i32,
-
+    pub volume: i32,
+    pub mute: bool,
 }
 
 impl Config {
@@ -43,7 +43,8 @@ impl Default for Config {
             theme: Default::default(),
             lang: lang.to_string(),
             recent: Default::default(),
-            sound_volume: 0,
+            volume: 0,
+            mute: true,
         }
     }
 }

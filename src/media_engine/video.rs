@@ -82,6 +82,16 @@ pub fn run_video_worker(
                     h,
                     Flags::BILINEAR,
                 );
+            } else {
+                let _ = scaler.cached(
+                    dec.format(),
+                    dec.width(),
+                    dec.height(),
+                    Pixel::RGBA,
+                    dec.width(),
+                    dec.height(),
+                    Flags::BILINEAR,
+                );
             }
         }
         VideoMsg::Flush => {
