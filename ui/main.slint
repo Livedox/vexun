@@ -94,6 +94,15 @@ export component MainWindow inherits Window {
                 PlayerState.shift-volume(-5);
                 return accept;
             } 
+
+            if (event.modifiers.shift && 
+                event.text.to-lowercase() == Key.S) {
+                let idx = AppState.active-file-row;
+                if idx < files.length && idx > 0 {
+                    AppState.copy-to-last-folder(files[idx].id);
+                }
+                return accept;
+            } 
             return reject;
         }
     }
