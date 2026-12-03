@@ -6,6 +6,7 @@ import { ImageButton } from "image-button.slint";
 import { SmallTimeline } from "small-timeline.slint";
 import { Sound } from "sound.slint";
 import { FileData, FileType } from "types.slint";
+import { SpectrumBars } from "spectrum-bars.slint";
 
 
 export component FileImage inherits Rectangle {
@@ -82,25 +83,13 @@ export component FileDisplay inherits Rectangle {
 
     width: 100%;
     height: preview-height;
-    background: hovered ? Colors.tertiary-container : Colors.surface-container-high;
-    
+    background: hovered ? Colors.surface-container : Colors.surface-container-low;
+
     HorizontalLayout {
-        if has-small-audio : Rectangle {
-            background: Colors.surface;
+        if has-small-audio || has-audio : SpectrumBars {
             width: preview-width;
             height: preview-height;
-            HorizontalLayout {
-                alignment: space-around;
-                for bar in file.audio-bars : Rectangle {
-                    width: 3.125%;
-                    y: parent.height - self.height;
-                    height: 2px + bar * 88px;
-                    background: Colors.primary;
-                    animate height {
-                        duration: 50ms;
-                    }
-                }
-            }
+            bars: has-audio ? PlayerState.spectrum-bars: file.audio-bars;
         }
 
         if has-preview : FileImage {
@@ -110,45 +99,17 @@ export component FileDisplay inherits Rectangle {
             type: file.type;
         }
 
-        if has-image: Rectangle {
-            width: preview-width;
-            height: 108px;
-            Image {
-                width: 100%;
-                height: 100%;
-                source: PlayerState.image-frame;
-                image-fit: contain;
-            }
-        }
-
-        if has-audio : Rectangle {
-            background: Colors.surface;
-            width: preview-width;
-            height: preview-height;
-            HorizontalLayout {
-                alignment: space-around;
-                for bar in PlayerState.spectrum-bars : Rectangle {
-                    width: 3.125%;
-                    y: parent.height - self.height;
-                    height: 2px + bar * 88px;
-                    background: Colors.primary;
-                    animate height {
-                        duration: 50ms;
-                    }
-                }
-            }
-        }
-
-        if has-video: Rectangle {
+        if has-image || has-video: Rectangle {
             width: preview-width;
             height: preview-height;
             Image {
                 width: 100%;
                 height: 100%;
-                source: PlayerState.video-frame;
+                source: has-video ? PlayerState.video-frame :
+                    PlayerState.image-frame;
                 image-fit: contain;
             }
-        }   
+        }  
 
         Rectangle {
             height: preview-height;
@@ -161,7 +122,7 @@ export component FileDisplay inherits Rectangle {
                 HorizontalLayout {
                     name := LinkText {
                         text: file.name;
-                        text-color: Colors.on-tertiary;
+                        text-color: Colors.on-surface;
                         font-size: 20px;
                         overflow: elide;
                         clicked => {AppState.open-file(file.id)}
@@ -187,7 +148,7 @@ export component FileDisplay inherits Rectangle {
 
                 Text {
                     text: file.path;
-                    color: Colors.on-tertiary;
+                    color: Colors.on-surface;
                     font-size: 16px;
                     overflow: elide;
                 }

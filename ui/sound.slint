@@ -14,38 +14,45 @@ export component Sound inherits HorizontalLayout {
 
     private property <int> shown-volume: muted ? 0 : volume;
 
-
-    img := ImageButton {
-        icon: root.muted || root.volume == 0 ? @image-url("../assets/volume-mute.svg")
-            : root.volume < 30 ? @image-url("../assets/volume-low.svg")
-            : root.volume < 70 ? @image-url("../assets/volume-medium.svg")
-            : @image-url("../assets/volume-high.svg");
-        colorize: sound-color;
-        clicked => {root.toggle-mute()}
+    VerticalLayout {
+        alignment: center;
+        img := ImageButton {
+            icon: root.muted || root.volume == 0 ? @image-url("../assets/volume-mute.svg")
+                : root.volume < 30 ? @image-url("../assets/volume-low.svg")
+                : root.volume < 70 ? @image-url("../assets/volume-medium.svg")
+                : @image-url("../assets/volume-high.svg");
+            colorize: sound-color;
+            clicked => { root.toggle-mute(); }
+        }
     }
 
-    Rectangle {width: 12px;}
+    Rectangle { width: 12px; }
 
-    slider := Slider {
-        fill-color: sound-color;
-        thumb-color: sound-color;
-        value: root.shown-volume;
-        thumb-size: 12px;
-        thumb-border-width: 0px;
-        show-thumb-shadow: false;
-        hit-height: 24px;
-        buffered: -1;
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        slider := Slider {
+            height: 24px;
+            fill-color: sound-color;
+            thumb-color: sound-color;
+            value: root.shown-volume;
+            thumb-size: 12px;
+            thumb-border-width: 0px;
+            show-thumb-shadow: false;
+            hit-height: 24px;
+            buffered: -1;
 
-        changed(v) => {
-            root.set-volume(v);
-            if (root.muted && v > 0) { root.toggle-mute(); }
+            changed(v) => {
+                root.set-volume(v);
+                if (root.muted && v > 0) { root.toggle-mute(); }
+            }
         }
     }
 
     if show-text-volume : Text {
         text: root.shown-volume + "%";
         color: Colors.on-surface-variant;
-        font-size: 11px;
+        font-size: 14px;
         width: 36px;
         horizontal-alignment: right;
         vertical-alignment: center;

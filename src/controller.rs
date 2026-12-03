@@ -35,7 +35,6 @@ fn apply_config(config: &ConfigStore, ui: &MainWindow) {
     state.set_active_lang_code(lang.0.to_shared_string());
     state.set_active_lang_label(lang.1.to_shared_string());
 
-
     state.set_theme_color(
         match &theme.color {
             config::theme::ThemeColor::Peach => ThemeColor::Peach,
@@ -52,6 +51,10 @@ fn apply_config(config: &ConfigStore, ui: &MainWindow) {
             config::theme::ThemeMode::System => ThemeMode::System,
         }
     );
+
+    let player_state = ui.global::<PlayerState>();
+    player_state.set_muted(config.muted());
+    player_state.set_volume(config.volume());
 
     let recent = config.recent().into_iter()
         .map(SharedString::from)
@@ -455,10 +458,9 @@ impl AppController {
         let app = Rc::clone(self);
 
         let _ = slint::spawn_local(async move {
-            let copy_path = {app.copy_path.borrow().clone()};
-            let folder = if last_folder && copy_path.is_some() {
-                copy_path.unwrap()
-            } else {
+            let cp = {app.copy_path.borrow().clone()};
+            let folder = if let Some(cp) = cp && last_folder {cp}
+            else {
                 if app.dialog_open.replace(true) {
                     return;
                 }

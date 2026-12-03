@@ -1,0 +1,32 @@
+import { Colors } from "colors.slint";
+
+export component SpectrumBars inherits Rectangle {
+    in property <[float]> bars;
+
+    property <color> c-left: Colors.tertiary-container.mix(Colors.tertiary, 0.4);
+    property <color> c-mid: Colors.primary-container.mix(Colors.primary, 0.4);
+    property <color> c-right: Colors.secondary-container.mix(Colors.secondary, 0.4);
+
+    pure function color-at(t: float) -> color {
+        if (t <= 0.5) {
+            return root.c-left.mix(root.c-mid, 1.0 - (t * 2.0));
+        }
+        return root.c-mid.mix(root.c-right, 1.0 - ((t - 0.5) * 2.0));
+    }
+
+    for bar[i] in bars : Rectangle {
+        x: (i / bars.length) * root.width;
+        width: (1 / bars.length) * root.width;
+        y: parent.height - self.height;
+        height: (bar * parent.height).max(2px);
+
+        property <color> left-color: root.color-at(i / bars.length);
+        property <color> right-color: root.color-at((i + 1) / bars.length);
+
+        background: @linear-gradient(90deg, left-color 0%, right-color 100%);
+
+        animate height {
+            duration: 50ms;
+        }
+    }
+}

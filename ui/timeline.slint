@@ -175,7 +175,7 @@ export component PlayerControls inherits Rectangle {
             Text {
                 text: TimeUtils.format-time(root.position-ms);
                 color: Colors.on-surface-variant;
-                font-size: 12px;
+                font-size: 16px;
                 font-family: "monospace";
                 vertical-alignment: center;
             }
@@ -192,120 +192,138 @@ export component PlayerControls inherits Rectangle {
             Text {
                 text: TimeUtils.format-time(root.duration-ms);
                 color: Colors.on-surface-variant;
-                font-size: 12px;
+                font-size: 16px;
                 font-family: "monospace";
                 vertical-alignment: center;
             }
         }
 
 
-        HorizontalLayout {
-            spacing: 6px;
-
-            ImageButton {
-                icon: @image-url("../assets/skip-backward.svg");
-                colorize: Colors.primary;
-                clicked => { root.skip-backward(); }
-            }
-
-            Rectangle {
-                width: 40px;
-                height: 40px;
-
-                ImageButton {
-                    icon: root.playing ?
-                        @image-url("../assets/play.svg") :
-                        @image-url("../assets/pause.svg");
-                    colorize: Colors.primary;
-                    clicked => { root.play-pause(); }
-                }
-            }
-
-            ImageButton {
-                icon: @image-url("../assets/skip-forward.svg");
-                colorize: Colors.primary;
-                clicked => { root.skip-forward(); }
-            }
-
-            Rectangle {
-                horizontal-stretch: 1;
-            }
-
-
-            Sound {
-                volume: root.volume;
-                muted: root.muted;
-                set-volume(v) => {root.set-volume(v)}
-                toggle-mute => {root.toggle-mute()}
-            }
-            
-
-            Rectangle {
-                width: 8px;
-            }
-
-
-            if root.audio-tracks.length > 1 : Rectangle {
-                width: 36px;
-                height: 36px;
-                border-radius: 8px;
-                background: root.audio-menu-open
-                    ? Colors.secondary-container
-                    : (h.hovered ? Colors.surface-container-high : transparent);
-
-                h := ImageButton {
-                    icon: @image-url("../assets/headphones.svg");
-                    colorize: Colors.primary;
-                    clicked => {
-                        root.audio-menu-open = !root.audio-menu-open;
-                        root.sub-menu-open = false;
+            HorizontalLayout {
+                spacing: 6px;
+                Rectangle {width: 10px;}
+                VerticalLayout {
+                    alignment: center;
+                    ImageButton {
+                        icon: @image-url("../assets/skip-backward.svg");
+                        colorize: Colors.secondary;
+                        icon-size: 28px;
+                        clicked => { root.skip-backward(); }
                     }
                 }
-
+    
+                Rectangle {
+                    width: 40px;
+                    height: 60px;
+    
+                    ImageButton {
+                        icon: root.playing ?
+                            @image-url("../assets/play.svg") :
+                            @image-url("../assets/pause.svg");
+                        colorize: Colors.primary;
+                        icon-size: 36px;
+                        clicked => { root.play-pause(); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    ImageButton {
+                        icon: @image-url("../assets/skip-forward.svg");
+                        colorize: Colors.secondary;
+                        icon-size: 28px;
+                        clicked => { root.skip-forward(); }
+                    }
+                }
+    
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+    
+    
+                Sound {
+                    volume: root.volume;
+                    muted: root.muted;
+                    set-volume(v) => {root.set-volume(v)}
+                    toggle-mute => {root.toggle-mute()}
+                }
                 
-                if root.audio-menu-open: TrackMenu {
-                    x: parent.width - self.width;
-                    y: -self.height - 8px;
-                    title: @tr("Audio track");
-                    tracks: root.audio-tracks;
-                    current-id: root.current-audio-id;
-                    selected(id) => {
-                        root.select-audio-track(id);
-                        root.audio-menu-open = false;
+    
+                Rectangle {
+                    width: 8px;
+                }
+    
+    
+                VerticalLayout {
+                    alignment: center;
+                    vertical-stretch: 1;
+                    horizontal-stretch: 0;
+                    if root.audio-tracks.length > 1 : Rectangle {
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 8px;
+                        background: root.audio-menu-open
+                            ? Colors.secondary-container
+                            : (h.hovered ? Colors.surface-container-high : transparent);
+        
+                        h := ImageButton {
+                            icon: @image-url("../assets/headphones.svg");
+                            colorize: Colors.secondary;
+                            clicked => {
+                                root.audio-menu-open = !root.audio-menu-open;
+                                root.sub-menu-open = false;
+                            }
+                        }
+        
+                        
+                        if root.audio-menu-open: TrackMenu {
+                            x: parent.width - self.width;
+                            y: -self.height - 8px;
+                            title: @tr("Audio track");
+                            tracks: root.audio-tracks;
+                            current-id: root.current-audio-id;
+                            selected(id) => {
+                                root.select-audio-track(id);
+                                root.audio-menu-open = false;
+                            }
+                        }
+                    }
+                }   
+    
+    
+                VerticalLayout {
+                    alignment: center;
+                    vertical-stretch: 1;
+                    horizontal-stretch: 0;
+                    if root.subtitle-tracks.length != 0 : Rectangle {
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 8px;
+                        background: root.sub-menu-open
+                            ? Colors.secondary-container
+                            : (s.hovered ? Colors.surface-container-high : transparent);
+        
+                        s := ImageButton {
+                            icon: @image-url("../assets/subtitles.svg");
+                            colorize: Colors.secondary;
+                            clicked => {
+                                root.sub-menu-open = !root.sub-menu-open;
+                                root.audio-menu-open = false;
+                            }
+                        }
+        
+                        if root.sub-menu-open: TrackMenu {
+                            x: parent.width - self.width;
+                            y: -self.height - 8px;
+                            title: @tr("Subtitles");
+                            tracks: root.subtitle-tracks;
+                            current-id: root.current-subtitle-id;
+                            selected(id) => {
+                                root.select-subtitle-track(id);
+                                root.sub-menu-open = false;
+                            }
+                        }
                     }
                 }
             }
-
-
-            if root.subtitle-tracks.length != 0 : Rectangle {
-                width: 36px;
-                height: 36px;
-                border-radius: 8px;
-                background: root.sub-menu-open
-                    ? Colors.secondary-container
-                    : (s.hovered ? Colors.surface-container-high : transparent);
-
-                s := ImageButton {
-                    icon: @image-url("../assets/subtitles.svg");
-                    colorize: Colors.primary;
-                    clicked => {
-                        root.sub-menu-open = !root.sub-menu-open;
-                        root.audio-menu-open = false;
-                    }
-                }
-
-                if root.sub-menu-open: TrackMenu {
-                    x: parent.width - self.width;
-                    y: -self.height - 8px;
-                    title: @tr("Subtitles");
-                    tracks: root.subtitle-tracks;
-                    current-id: root.current-subtitle-id;
-                    selected(id) => {
-                        root.select-subtitle-track(id);
-                        root.sub-menu-open = false;
-                    }
-                }
-            }
-        }
     }
 }
