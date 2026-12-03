@@ -13,9 +13,9 @@ impl Theme {
     pub fn schema(&self) -> Scheme {
         if self.is_light() {
             match self.color {
-                ThemeColor::Peach => PEACH.clone(),
-                ThemeColor::Mint => MINT.clone(),
-                ThemeColor::Hydrangea => HYDRANGEA.clone(),
+                ThemeColor::Peach => PEACH,
+                ThemeColor::Mint => MINT,
+                ThemeColor::Hydrangea => HYDRANGEA,
                 ThemeColor::Wallpaper(seed) => {
                     let theme = ThemeBuilder::with_source(seed).build();
                     theme.schemes.light
@@ -23,9 +23,9 @@ impl Theme {
             }
         } else {
             match self.color {
-                ThemeColor::Peach => DARK_PEACH.clone(),
-                ThemeColor::Mint => DARK_MINT.clone(),
-                ThemeColor::Hydrangea => DARK_HYDRANGEA.clone(),
+                ThemeColor::Peach => DARK_PEACH,
+                ThemeColor::Mint => DARK_MINT,
+                ThemeColor::Hydrangea => DARK_HYDRANGEA,
                 ThemeColor::Wallpaper(seed) => {
                     let theme = ThemeBuilder::with_source(seed).build();
                     theme.schemes.dark

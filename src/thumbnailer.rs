@@ -119,7 +119,7 @@ impl Thumbnailer {
 
 
 pub fn extract_thumbnail(req: ThumbnailRequest) -> Result<ThumbnailResult, ffmpeg::Error> {
-    if req.path.extension().map_or(false, |ext| ext == "svg") {
+    if req.path.extension().is_some_and(|ext| ext == "svg") {
         return Ok(ThumbnailResult {
             id: req.id,
             data: ThumbnailData::Svg { path: req.path }
@@ -261,8 +261,8 @@ fn extract_media_thumbnail(
 
         decoder.flush();
 
-        if let Ok(raw_frame) = decode_next_frame(&mut ictx, stream_idx, &mut decoder) {
-            if let Ok((w, h, rgba)) = frame_to_rgba(&raw_frame, req.max_size) {
+        if let Ok(raw_frame) = decode_next_frame(&mut ictx, stream_idx, &mut decoder)
+            && let Ok((w, h, rgba)) = frame_to_rgba(&raw_frame, req.max_size) {
                 let score = calculate_contrast_score(&rgba, w, h);
 
                 if score >= GOOD_CONTRAST_THRESHOLD {
@@ -274,12 +274,11 @@ fn extract_media_thumbnail(
 
                 if best_candidate
                     .as_ref()
-                    .map_or(true, |(best_score, _, _, _)| score > *best_score)
+                    .is_none_or(|(best_score, _, _, _)| score > *best_score)
                 {
                     best_candidate = Some((score, w, h, rgba));
                 }
             }
-        }
     }
 
     if let Some((_, width, height, rgba)) = best_candidate {
@@ -530,13 +529,12 @@ fn decode_next_frame(
     let mut raw_frame = frame::Video::empty();
 
     for (s, packet) in ictx.packets() {
-        if s.index() == stream_idx {
-            if decoder.send_packet(&packet).is_ok()
+        if s.index() == stream_idx
+            && decoder.send_packet(&packet).is_ok()
                 && decoder.receive_frame(&mut raw_frame).is_ok()
             {
                 return Ok(raw_frame);
             }
-        }
     }
 
     decoder.send_eof()?;

@@ -40,7 +40,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = AppController::new(&ui);
     
     let file_api = ui.global::<FileApi>();
-    file_api.on_can_drop_file(|t| t.file_paths().map_or(false, |mut i| i.any(|f| f.is_dir())));
+    file_api.on_can_drop_file(|t| t.file_paths().is_ok_and(|mut i| i.any(|f| f.is_dir())));
     file_api.on_handle_dropped_file(bind!(app, |t| {
         let Ok(paths) = t.file_paths() else {return};
         let r = paths

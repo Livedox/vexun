@@ -76,14 +76,12 @@ pub fn compute_bars(samples: &[f32], sample_rate: u32, num_bars: usize) -> Vec<f
             }
         }
 
-        if !found {
-            if let Some((_, val)) = data.iter().min_by(|(f1, _), (f2, _)| {
-                (f1.val() - f_center)
-                    .abs()
-                    .total_cmp(&(f2.val() - f_center).abs())
-            }) {
-                max_val = val.val();
-            }
+        if !found && let Some((_, val)) = data.iter().min_by(|(f1, _), (f2, _)| {
+            (f1.val() - f_center)
+                .abs()
+                .total_cmp(&(f2.val() - f_center).abs())
+        }) {
+            max_val = val.val();
         }
 
         // let tilt = 1.0 + (i as f32 / num_bars as f32) * 0.8;

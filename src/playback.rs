@@ -289,11 +289,10 @@ impl PlaybackSession {
         }
 
         for row in (0..self.subtitles_model.row_count()).rev() {
-            if let Some(data) = self.subtitles_model.row_data(row) {
-                if (data.end as i64) * 1000 < now_us {
+            if let Some(data) = self.subtitles_model.row_data(row)
+                && (data.end as i64) * 1000 < now_us {
                     self.subtitles_model.remove(row);
                 }
-            }
         }
     }
 }

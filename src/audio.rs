@@ -292,12 +292,11 @@ fn try_open_stream(
             clock.clone(),
             Arc::clone(volume),
             Arc::clone(needs_reconnect),
-        ) {
-            if stream.play().is_ok() {
+        )
+            && stream.play().is_ok() {
                 let priority = device_priority(&device);
                 return Some((stream, sr, ch, priority));
             }
-        }
     }
 
     None

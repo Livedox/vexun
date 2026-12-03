@@ -63,7 +63,7 @@ pub fn run_video_worker(
             let Some((dec, scaler, _)) = &mut state else {continue};
             let (w, h) = if p {fit_size(dec.width(), dec.height(), w, h,)} else {(w, h)};
             if w > 0 && h > 0 {
-                let _ = scaler.cached(
+                scaler.cached(
                     dec.format(),
                     dec.width(),
                     dec.height(),
@@ -73,7 +73,7 @@ pub fn run_video_worker(
                     Flags::BILINEAR,
                 );
             } else {
-                let _ = scaler.cached(
+                scaler.cached(
                     dec.format(),
                     dec.width(),
                     dec.height(),

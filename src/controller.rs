@@ -54,7 +54,7 @@ fn apply_config(config: &ConfigStore, ui: &MainWindow) {
     );
 
     let recent = config.recent().into_iter()
-        .map(|s| SharedString::from(s))
+        .map(SharedString::from)
         .collect::<Vec<SharedString>>();
     let recent = Rc::new(VecModel::from(recent));
     ui.global::<AppState>().set_recent_paths(recent.into());

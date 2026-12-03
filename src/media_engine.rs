@@ -484,8 +484,8 @@ impl Demuxer {
 
 
     fn init_video(&self) {
-        if let (Some(ictx), Some(idx)) = (&self.ictx, self.active_v) {
-            if let Some(s) = ictx.stream(idx) {
+        if let (Some(ictx), Some(idx)) = (&self.ictx, self.active_v)
+            && let Some(s) = ictx.stream(idx) {
                 let _ = self.v_tx.send(VideoMsg::Open(
                     self.id,
                     s.parameters(),
@@ -495,13 +495,12 @@ impl Demuxer {
                     self.target_size.2,
                 ));
             }
-        }
     }
 
 
     fn init_audio(&self) {
-        if let (Some(ictx), Some(idx)) = (&self.ictx, self.active_a) {
-            if let Some(s) = ictx.stream(idx) {
+        if let (Some(ictx), Some(idx)) = (&self.ictx, self.active_a)
+            && let Some(s) = ictx.stream(idx) {
                 let _ = self.a_tx.send(AudioMsg::Open(
                     self.id,
                     s.parameters(),
@@ -509,19 +508,16 @@ impl Demuxer {
                     self.target_rate,
                 ));
             }
-        }
     }
 
 
     fn init_sub(&mut self) {
         self.sub_dec = None;
-        if let (Some(ictx), Some(idx)) = (&self.ictx, self.active_s) {
-            if let Some(s) = ictx.stream(idx) {
-                if let Ok(ctx) = ffmpeg::codec::context::Context::from_parameters(s.parameters()) {
-                    self.sub_dec = ctx.decoder().subtitle().ok();
-                }
+        if let (Some(ictx), Some(idx)) = (&self.ictx, self.active_s)
+            && let Some(s) = ictx.stream(idx)
+            && let Ok(ctx) = ffmpeg::codec::context::Context::from_parameters(s.parameters()) {
+                self.sub_dec = ctx.decoder().subtitle().ok();
             }
-        }
     }
 
 

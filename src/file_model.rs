@@ -244,11 +244,10 @@ impl FileModel {
         inner.files.push(entry);
         inner.visible_indices.insert(insert_pos, raw_idx);
 
-        if let Some(active) = inner.active_row {
-            if insert_pos <= active {
+        if let Some(active) = inner.active_row
+            && insert_pos <= active {
                 inner.active_row = Some(active + 1);
             }
-        }
 
         drop(inner);
 

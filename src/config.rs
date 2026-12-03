@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::theme::{Theme, ThemeColor, ThemeMode};
 use std::path::PathBuf;
 
-pub const SUPPORTED_LANGS: [(&'static str, &'static str); 2] = [
+pub const SUPPORTED_LANGS: [(&str, &str); 2] = [
     ("en", "English"),
     ("ru", "Русский"),
 ];
