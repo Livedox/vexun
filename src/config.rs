@@ -1,7 +1,7 @@
-use std::path::Path;
+use std::{cell::RefCell, path::Path};
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
-use crate::config::theme::Theme;
+use crate::config::theme::{Theme, ThemeColor, ThemeMode};
 use std::path::PathBuf;
 
 pub const SUPPORTED_LANGS: [(&'static str, &'static str); 2] = [
@@ -18,7 +18,7 @@ pub struct Config {
     pub lang: String,
     pub recent: Vec<String>,
     pub volume: i32,
-    pub mute: bool,
+    pub muted: bool,
 }
 
 impl Config {
@@ -43,16 +43,17 @@ impl Default for Config {
             theme: Default::default(),
             lang: lang.to_string(),
             recent: Default::default(),
-            volume: 0,
-            mute: true,
+            volume: 50,
+            muted: true,
         }
     }
 }
 
 pub struct ConfigStore {
-    pub data: Config,
+    pub data: RefCell<Config>,
     path: Option<PathBuf>,
 }
+
 
 impl ConfigStore {
     pub fn load() -> Self {
@@ -65,9 +66,9 @@ impl ConfigStore {
             .and_then(|s| toml::from_str(&s).ok())
             .unwrap_or_default();
 
-        data.sound_volume = data.sound_volume.clamp(0, 100);
+        data.volume = data.volume.clamp(0, 100);
 
-        Self { data, path }
+        Self { data: RefCell::new(data), path }
     }
 
     pub fn save(&self) -> std::io::Result<()> {
@@ -85,5 +86,71 @@ impl ConfigStore {
             ))?;
 
         std::fs::write(path, content)
+    }
+
+    pub fn volume(&self) -> i32 {
+        self.data.borrow().volume
+    }
+
+    pub fn volume_with_muted(&self) -> i32 {
+        let data = self.data.borrow();
+        if data.muted {0} else {data.volume} 
+    }
+
+    pub fn set_volume(&self, volume: i32) {
+        {self.data.borrow_mut().volume = volume.clamp(0, 100);}
+        let _ = self.save();
+    }
+
+    pub fn set_muted(&self, v: bool) {
+        let mut data = self.data.borrow_mut();
+        data.muted = v;
+        drop(data);
+        let _ = self.save();
+    }
+
+    pub fn toggle_muted(&self) {
+        let mut data = self.data.borrow_mut();
+        data.muted = !data.muted;
+        drop(data);
+        let _ = self.save();
+    }
+
+    pub fn insert_recent(&self, s: String) {
+        {self.data.borrow_mut().insert_recent(s);}
+        let _ = self.save();
+    }
+
+    pub fn set_lang(&self, lang: &str) {
+        {self.data.borrow_mut().set_lang(lang);}
+        let _ = self.save();
+    }
+
+    pub fn set_theme_mode(&self, m: ThemeMode) {
+        let mut data = self.data.borrow_mut();
+        data.theme.mode = m;
+        drop(data);
+        let _ = self.save();
+    }
+
+    pub fn set_theme_color(&self, c: ThemeColor) {
+        let mut data = self.data.borrow_mut();
+        data.theme.color = c;
+        drop(data);
+        let _ = self.save();
+    }
+
+    pub fn muted(&self) -> bool {self.data.borrow().muted}
+
+    pub fn theme(&self) -> Theme {
+        self.data.borrow().theme.clone()
+    }
+
+    pub fn lang(&self) -> String {
+        self.data.borrow().lang.clone()
+    }
+
+    pub fn recent(&self) -> Vec<String> {
+        self.data.borrow().recent.clone()
     }
 }

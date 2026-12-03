@@ -57,17 +57,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     
     let file_api = ui.global::<FileApi>();
     file_api.on_can_drop_file(|t| t.file_paths().map_or(false, |mut i| i.any(|f| f.is_dir())));
-    file_api.on_handle_dropped_file(|t| {
-        if let Ok(paths) = t.file_paths() {
-            paths.for_each(|f| println!("{:?}", f));
-        }
-    });
+    file_api.on_handle_dropped_file(bind!(app, |t| {
+        let Ok(paths) = t.file_paths() else {return};
+        let r = paths
+            .map(|p| p.to_owned())
+            .collect::<Vec<PathBuf>>();
+        app.open_folders(r);
+    }));
     file_api.on_browse_file_clicked(bind!(app, || app.browse_folders()));
 
     let state = ui.global::<AppState>();
     state.on_set_screen(bind!(app, |screen| app.set_screen(screen)));
-    state.on_next_file(bind!(app, || app.next_file()));
-    state.on_prev_file(bind!(app, || app.prev_file()));
+    state.on_shift_file(bind!(app, |v| app.shift_file(v)));
     state.on_open_file(bind!(app, |id| app.open_file(id)));
     state.on_hover_preview_start(
         bind!(app, |idx| app.hover_preview_start(idx)));
@@ -98,7 +99,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         bind!(app, |t| app.select_audio_track(t)));
     state.on_select_subtitle_track(
         bind!(app, |t| app.select_subtitle_track(t)));
-    
+    state.on_shift_volume(
+        bind!(app, |v| app.shift_volume(v)));
 
     let render_timer = Timer::default();
     render_timer.start(

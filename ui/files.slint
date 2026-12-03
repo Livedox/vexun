@@ -10,6 +10,65 @@ import { SortMode, FilterMode, FilesLayout, AppScreen } from "types.slint";
 import { LinkText } from "link-text.slint";
 
 
+export component Search inherits Rectangle {
+    in property <color> bg-color: Colors.surface;
+    in property <color> bdr-color: Colors.outline-variant;
+    in property <color> text-color: Colors.on-surface;
+    in property <color> placeholder-color: Colors.on-surface-variant;
+    in property <length> bdr-radius: 4px;
+    
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder-text;
+    in property <length> font-size: 14px;
+    in property <bool> enabled: true;
+    in property <TextHorizontalAlignment> horizontal-alignment: left;
+    
+    callback edited(string);
+    callback accepted(string);
+    
+    background: bg-color;
+    border-color: bdr-color;
+    border-width: 1px;
+    border-radius: root.bdr-radius;
+    min-height: font-size * 2.5;
+    
+    input := TextInput {
+        x: 8px;
+        y: 0;
+        width: parent.width - 16px;
+        height: parent.height;
+        font-size: root.font-size;
+        color: root.text-color;
+        horizontal-alignment: root.horizontal-alignment;
+        enabled: root.enabled;
+        vertical-alignment: center;
+        
+        edited => {
+            root.edited(self.text);
+        }
+        
+        accepted => {
+            root.accepted(self.text);
+        }
+    }
+    
+    if input.text == "" && root.placeholder-text != "" : Text {
+        x: 8px;
+        y: 0;
+        width: parent.width - 16px;
+        height: parent.height;
+        text: root.placeholder-text;
+        font-size: root.font-size;
+        color: placeholder-color;
+        vertical-alignment: center;
+        horizontal-alignment: root.horizontal-alignment;
+    }
+    
+    forward-focus: input;
+}
+
+
+
 export component FileList inherits Rectangle {
     in property <[FileData]> files;
     property <int> scroll: AppState.scroll-to-row;
@@ -44,6 +103,8 @@ export component Files inherits Rectangle {
     in property <[FileData]> files;
     property <bool> is-filter: false;
 
+    callback toggle-fullscreen();
+
     VerticalLayout {
         hotbar := Rectangle {
             height: 30px;
@@ -68,14 +129,50 @@ export component Files inherits Rectangle {
                     color: Colors.on-tertiary-container;
                 }
                 VerticalLayout {
-                    Text {
-                        text: AppState.active-file-row + "/" + files.length;
-                        color: Colors.on-tertiary-container;
+                    HorizontalLayout {
+                        spacing: 5px;
+                        LinkText {
+                            text: "-100";
+                            clicked => {AppState.shift-file(-100)}
+                        }
+                        LinkText {
+                            text: "-10";
+                            clicked => {AppState.shift-file(-10)}
+                        }
+                        LinkText {
+                            text: "-1";
+                            clicked => {AppState.shift-file(-1)}
+                        }
+                        Text {
+                            text: (AppState.active-file-row + 1) + "/" + files.length;
+                            color: Colors.on-tertiary-container;
+                        }
+                        LinkText {
+                            text: "+1";
+                            clicked => {AppState.shift-file(1)}
+                        }
+                        LinkText {
+                            text: "+10";
+                            clicked => {AppState.shift-file(10)}
+                        }
+                        LinkText {
+                            text: "+100";
+                            clicked => {AppState.shift-file(100)}
+                        }
                     }
                     Text {
                         text: AppState.scanning-path;
                         color: Colors.on-tertiary-container;
                     }
+                }
+                ImageButton {
+                    icon: @image-url("../assets/image-resize.svg");
+                    colorize: Colors.primary;
+                }
+                ImageButton {
+                    icon: @image-url("../assets/fullscreen.svg");
+                    colorize: Colors.primary;
+                    clicked => {toggle-fullscreen()}
                 }
                 ImageButton {
                     icon: @image-url("../assets/filter.svg");
@@ -119,7 +216,7 @@ export component Files inherits Rectangle {
 
                 Button {
                     text: "next";
-                    clicked => { AppState.next-file(); }
+                    clicked => { AppState.shift-file(+1); }
                 }
             }
         }
@@ -237,14 +334,14 @@ export component Files inherits Rectangle {
                 }
             }
 
-            LineEdit {
-                placeholder-text: "Search...";
+            Search {
+                placeholder-text: @tr("Search...");
                 width: 180px;
                 edited(text) => {
                     AppState.set-search-query(text);
                 }
             }
-
         }
     }
 }
+

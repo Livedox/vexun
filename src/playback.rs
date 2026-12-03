@@ -122,6 +122,10 @@ impl PlaybackSession {
         self.active_media_id.set(id);
 
         let state = ui.global::<PlayerState>();
+        self.clock.set_paused(false);
+        self.player.set_paused(false);
+        state.set_paused(false);
+
         match kind {
             FileType::Image | FileType::AnimatedImage => {
                 let p = Path::new(path_str);

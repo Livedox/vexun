@@ -170,6 +170,7 @@ export component FileDisplay inherits Rectangle {
                         position-ms: PlayerState.position-ms;
                         duration-ms: PlayerState.duration-ms;
                         paused: PlayerState.paused;
+                        
                         seek(v) => {PlayerState.seek-ms(v);}
                         play-pause => {PlayerState.toggle-pause();}
                     }
@@ -179,6 +180,7 @@ export component FileDisplay inherits Rectangle {
                         show-text-volume: false;
                         sound-color: Colors.tertiary;
                         volume: PlayerState.volume;
+                        muted: PlayerState.muted;
                         set-volume(v) => {PlayerState.set-volume(v)}
                         toggle-mute => {PlayerState.toggle-mute()}
                     }

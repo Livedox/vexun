@@ -49,6 +49,7 @@ export component BigFileDisplay inherits Rectangle {
                 position-ms: PlayerState.position-ms;
                 volume: PlayerState.volume;
                 playing: PlayerState.paused;
+                muted: PlayerState.muted;
 
                 seek(v) => PlayerState.seek-ms(v);
                 play-pause => PlayerState.toggle-pause();
@@ -82,6 +83,7 @@ export component BigFileDisplay inherits Rectangle {
             position-ms: PlayerState.position-ms;
             volume: PlayerState.volume;
             playing: PlayerState.paused;
+            muted: PlayerState.muted;
 
             seek(v) => PlayerState.seek-ms(v);
             play-pause => PlayerState.toggle-pause();

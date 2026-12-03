@@ -14,6 +14,7 @@ use crate::file_walker::{FILE_SEARCH_CURRENTLY, spawn_file_worker};
 use crate::media_clock::MediaClock;
 use crate::media_engine::{MediaEngine, MediaOutputs, PlayerCommand, PlayerEvent};
 use crate::playback::PlaybackSession;
+use crate::utils::get_wallpaper_theme_color;
 use crate::{AppScreen, AppState, Colors, CurrentSubtitle, FileType, FilesLayout, FilterMode, KaraokeKind, LangOption, MainWindow, PlayerState, SettingsState, SortMode, SubtitleTextFormat, SubtitleTextPart, ThemeColor, ThemeMode, TrackInfo};
 
 
@@ -81,13 +82,14 @@ fn to_color(c: material_colors::color::Rgb) -> slint::Color {
 }
 
 
-fn apply_config(config: &Config, ui: &MainWindow) {
-    let schema = config.theme.schema();
+fn apply_config(config: &ConfigStore, ui: &MainWindow) {
+    let theme = config.theme();
+    let schema = theme.schema();
     let colors = ui.global::<Colors>();
     let state = ui.global::<SettingsState>();
-
+    let curr_lang = config.lang();
     let lang = SUPPORTED_LANGS.iter()
-        .find(|(code, _)| &config.lang.as_str() == code)
+        .find(|(code, _)| &curr_lang == code)
         .unwrap_or(&("en", "English"));
     
     let _ = slint::select_bundled_translation(lang.0);
@@ -96,7 +98,7 @@ fn apply_config(config: &Config, ui: &MainWindow) {
 
 
     state.set_theme_color(
-        match &config.theme.color {
+        match &theme.color {
             config::theme::ThemeColor::Peach => ThemeColor::Peach,
             config::theme::ThemeColor::Mint => ThemeColor::Mint,
             config::theme::ThemeColor::Hydrangea => ThemeColor::Hydrangea,
@@ -105,14 +107,14 @@ fn apply_config(config: &Config, ui: &MainWindow) {
     );
 
     state.set_theme_mode(
-        match config.theme.mode {
+        match theme.mode {
             config::theme::ThemeMode::Light => ThemeMode::Light ,
             config::theme::ThemeMode::Dark => ThemeMode::Dark,
             config::theme::ThemeMode::System => ThemeMode::System,
         }
     );
 
-    let recent = config.recent.iter()
+    let recent = config.recent().into_iter()
         .map(|s| SharedString::from(s))
         .collect::<Vec<SharedString>>();
     let recent = Rc::new(VecModel::from(recent));
@@ -160,10 +162,9 @@ fn apply_config(config: &Config, ui: &MainWindow) {
 
 pub struct AppController {
     pub ui: Weak<MainWindow>,
-    pub config: RefCell<ConfigStore>,
+    pub config: ConfigStore,
     pub files: Rc<FileModel>,
 
-    pub current_file_idx: Cell<i32>,
     pub hovered_id: Cell<i32>,
     pub browse_cancel: RefCell<Arc<AtomicBool>>,
     pub dialog_open: Cell<bool>,
@@ -175,18 +176,17 @@ pub struct AppController {
 
 impl AppController {
     pub fn new(ui: &MainWindow) -> Rc<Self> {
-        let config_store = ConfigStore::load();
-        apply_config(&config_store.data, ui);
-        let _ = slint::select_bundled_translation(config_store.data.lang.as_str());
+        let config = ConfigStore::load();
+        apply_config(&config, ui);
+        let _ = slint::select_bundled_translation(&config.lang());
         let (producer, clock, _, audio) = AudioEngine::new(
-            config_store.data.sound_volume
+            config.volume_with_muted()
         );
         let playback = PlaybackSession::new(ui, producer, clock, audio);
 
         let files = Rc::new(FileModel::new());
         ui.set_files(ModelRc::new(files.clone()));
 
-        let state = ui.global::<AppState>();
         let settings = ui.global::<SettingsState>();
 
         let langs = SUPPORTED_LANGS.iter().map(|(code, lang)| {LangOption {
@@ -198,9 +198,8 @@ impl AppController {
 
         Rc::new(Self {
             ui: ui.as_weak(),
-            config: RefCell::new(config_store),
+            config,
             files,
-            current_file_idx: Cell::new(0),
             hovered_id: Cell::new(-1),
             browse_cancel: RefCell::new(Arc::new(AtomicBool::new(false))),
             dialog_open: Cell::new(false),
@@ -236,7 +235,6 @@ impl AppController {
                 self.playback.stop();
                 self.browse_cancel.borrow().store(true, Ordering::Relaxed);
                 self.files.clear();
-                self.current_file_idx.set(0);
                 state.set_active_file_row(0);
                 state.set_layout(FilesLayout::List);
                 state.set_screen(AppScreen::Main);
@@ -244,14 +242,17 @@ impl AppController {
         }
     }
 
-    pub fn prev_file(&self) {
-        let Some(prev) = self.files.shift_active(-1) else {return};
-        self.open_file_at(prev, (0, 0, false));
-    }
-
-    pub fn next_file(&self) {
-        let Some(next) = self.files.shift_active(1) else {return};
-        self.open_file_at(next, (0, 0, false));
+    pub fn shift_file(&self, v: i32) {
+        let Some(prev) = self.files.shift_active(v) else {return};
+        let Some(ui) = self.ui.upgrade() else {return};
+        let state = ui.global::<AppState>();
+        if state.get_layout() == FilesLayout::List {
+            let row = self.files.active_row().unwrap_or(0) as i32;
+            state.set_scroll_to_row(row);
+            state.set_active_file_row(row);
+        } else {
+            self.open_file_at(prev, (0, 0, false));
+        }
     }
 
     pub fn open_file(&self, id: i32) {
@@ -284,15 +285,12 @@ impl AppController {
         self.playback.tick(&ui);
     }
 
-
-    pub fn open_recent_folder(self: &Rc<Self>, recent: SharedString) {
-        let path = PathBuf::from(recent.as_str());
+    pub fn open_folders(self: &Rc<Self>, folders: Vec<PathBuf>) {
         let app = Rc::clone(self);
         let _ = slint::spawn_local(async move {
-            {
-                let mut cfg = app.config.borrow_mut();
-                cfg.data.insert_recent(recent.to_string());
-                let _ = cfg.save();
+            for folder in folders.iter() {
+                let s = folder.to_string_lossy().into_owned();
+                app.config.insert_recent(s);
             }
 
             let cancel = Arc::new(AtomicBool::new(false));
@@ -304,15 +302,20 @@ impl AppController {
 
             if let Some(ui) = app.ui.upgrade() {
                 ui.global::<AppState>().set_screen(AppScreen::Files);
-                apply_config(&app.config.borrow().data, &ui);
+                apply_config(&app.config, &ui);
             }
 
-            let (_, rx) = spawn_file_worker(vec![path]);
+            let (_, rx) = spawn_file_worker(folders);
             while let Ok(item) = rx.recv_async().await {
                 if cancel.load(Ordering::Relaxed) {break;}
                 app.files.push(item);
             }
         });
+    }
+
+    pub fn open_recent_folder(self: &Rc<Self>, recent: SharedString) {
+        let path = PathBuf::from(recent.as_str());
+        self.open_folders(vec![path]);
     }
 
 
@@ -337,12 +340,9 @@ impl AppController {
 
             if dirs.is_empty() { return; }
 
-            {
-                let mut cfg = app.config.borrow_mut();
-                for dir in &dirs {
-                    cfg.data.insert_recent(dir.to_string_lossy().into_owned());
-                }
-                let _ = cfg.save();
+            for dir in dirs.iter() {
+                app.config.insert_recent(
+                    dir.to_string_lossy().into_owned());
             }
 
             let cancel = Arc::new(AtomicBool::new(false));
@@ -354,7 +354,7 @@ impl AppController {
 
             if let Some(ui) = app.ui.upgrade() {
                 ui.global::<AppState>().set_screen(AppScreen::Files);
-                apply_config(&app.config.borrow().data, &ui);
+                apply_config(&app.config, &ui);
             }
 
             let (_, rx) = spawn_file_worker(dirs);
@@ -368,41 +368,41 @@ impl AppController {
 
     pub fn set_theme_mode(&self, m: ThemeMode) {
         let Some(ui) = self.ui.upgrade() else {return};
-        ui.global::<SettingsState>().set_theme_mode(m);
-        let mut config = self.config.borrow_mut();
-        config.data.theme.mode = match m {
+        self.config.set_theme_mode(match m {
             ThemeMode::System => config::theme::ThemeMode::System,
             ThemeMode::Light => config::theme::ThemeMode::Light,
             ThemeMode::Dark => config::theme::ThemeMode::Dark,
-        };
+        });
 
-        apply_config(&config.data, &ui);
-        let _ = config.save();
+        apply_config(&self.config, &ui);
     }
 
     pub fn set_theme_color(&self, c: ThemeColor) {
         let Some(ui) = self.ui.upgrade() else {return};
-        ui.global::<SettingsState>().set_theme_color(c);
-        let mut config = self.config.borrow_mut();
-        match c {
+        let theme_color = match c {
             ThemeColor::Wallpaper => {
-                config.data.theme.set_from_wallpaper().unwrap();
+                match get_wallpaper_theme_color() {
+                    Ok(color) => config::theme::ThemeColor::Wallpaper(color),
+                    Err(err) => {
+                        ui.invoke_notify(err.to_shared_string());
+                        self.config.theme().color
+                    },
+                }
             },
-            ThemeColor::Peach => config.data.theme.set_peach(),
-            ThemeColor::Mint => config.data.theme.set_mint(),
-            ThemeColor::Hydrangea => config.data.theme.set_hydrangea(),
+            ThemeColor::Peach => config::theme::ThemeColor::Peach,
+            ThemeColor::Mint => config::theme::ThemeColor::Mint,
+            ThemeColor::Hydrangea => config::theme::ThemeColor::Hydrangea,
         };
 
-        apply_config(&config.data, &ui);
-        let _ = config.save();
+        self.config.set_theme_color(theme_color);
+
+        apply_config(&self.config, &ui);
     }
 
     pub fn set_lang(&self, lang: SharedString) {
         let Some(ui) = self.ui.upgrade() else {return};
-        let mut config = self.config.borrow_mut();
-        config.data.set_lang(lang.as_str());
-        apply_config(&config.data, &ui);
-        let _ = config.save();
+        self.config.set_lang(lang.as_str());
+        apply_config(&self.config, &ui);
     }
 
     pub fn set_sort_mode(&self, m: SortMode) {
@@ -414,7 +414,6 @@ impl AppController {
     }
 
     pub fn set_search_query(&self, s: SharedString) {
-        let Some(ui) = self.ui.upgrade() else {return};
         self.files.set_search_query(&s);
         self.hovered_id.set(-1);
         self.playback.stop();
@@ -443,30 +442,38 @@ impl AppController {
         self.playback.skip_by(&ui, -10_000_000);
     }
 
-
     pub fn skip_forward(&self) {
         let Some(ui) = self.ui.upgrade() else {return};
         self.playback.skip_by(&ui, 10_000_000);
     }
 
+    pub fn shift_volume(&self, v: i32) {
+        self.set_volume(self.config.volume() + v);
+    } 
 
     pub fn set_volume(&self, v: i32) {
         let Some(ui) = self.ui.upgrade() else {return};
-        let mut c = self.config.borrow_mut();
-        c.data.sound_volume = v;
+        self.config.set_volume(v);
+        self.config.set_muted(false);
+        let v = self.config.volume_with_muted();
         self.playback.audio.borrow().set_volume(v);
-        ui.global::<PlayerState>().set_volume(v);
-        let _ = c.save();
+        let v = self.config.volume();
+        let muted = self.config.muted();
+        let state = ui.global::<PlayerState>();
+        state.set_volume(v);
+        state.set_muted(muted);
     }
 
     pub fn toggle_mute(&self) {
         let Some(ui) = self.ui.upgrade() else {return};
-        let mut c = self.config.borrow_mut();
-        let v = if c.data.sound_volume == 0 {50} else {0};
-        c.data.sound_volume = v;
+        self.config.toggle_muted();
+        let v = self.config.volume_with_muted();
         self.playback.audio.borrow().set_volume(v);
-        ui.global::<PlayerState>().set_volume(v);
-        let _ = c.save();
+        let v = self.config.volume();
+        let muted = self.config.muted();
+        let state = ui.global::<PlayerState>();
+        state.set_volume(v);
+        state.set_muted(muted);
     }
     
     pub fn select_audio_track(&self, track: i32) {
@@ -483,7 +490,7 @@ impl AppController {
         match v {
             FilesLayout::List => {
                 state.set_layout(FilesLayout::List);
-                state.set_scroll_to_row(self.current_file_idx.get());
+                state.set_scroll_to_row(self.files.active_row().unwrap_or(0) as i32);
             },
             FilesLayout::Single => {
                 state.set_layout(FilesLayout::Single);

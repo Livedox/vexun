@@ -68,6 +68,32 @@ export component MainWindow inherits Window {
                 root.is-fullscreen = !root.is-fullscreen;
                 return accept;
             }
+            if (event.text == Key.RightArrow) {
+                if (event.modifiers.control) {
+                    PlayerState.skip-forward();
+                } else {
+                    AppState.shift-file(1);
+                }
+                return accept;
+            }
+            if (event.text == Key.LeftArrow) {
+                if (event.modifiers.control) {
+                    PlayerState.skip-backward();
+                } else {
+                    AppState.shift-file(-1);
+                }
+                return accept;
+            }
+            if (event.modifiers.control && 
+                event.text == Key.UpArrow) {
+                PlayerState.shift-volume(5);
+                return accept;
+            }
+            if (event.modifiers.control && 
+                event.text == Key.DownArrow) {
+                PlayerState.shift-volume(-5);
+                return accept;
+            } 
             return reject;
         }
     }
@@ -77,6 +103,7 @@ export component MainWindow inherits Window {
     if AppState.screen == AppScreen.Settings : Settings {}
     if AppState.screen == AppScreen.Files : Files {
         files: root.files;
+        toggle-fullscreen => {root.is-fullscreen = !root.is-fullscreen}
     }
 
     

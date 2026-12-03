@@ -191,15 +191,26 @@ impl FileModel {
     }
 
 
-    pub fn shift_active(&self, delta: isize) -> Option<i32> {
+    pub fn shift_active(&self, delta: i32) -> Option<i32> {
         let mut inner = self.inner.borrow_mut();
         let len = inner.visible_indices.len();
         if len == 0 {
             return None;
         }
 
-        let base_row = inner.active_row.unwrap_or(0) as isize;
-        let next_row = (base_row + delta).clamp(0, (len - 1) as isize) as usize;
+        let max = (len - 1) as isize;
+        let base = inner.active_row.unwrap_or(0) as isize;
+        let d = delta as isize;
+
+        let next_row: isize = if d > 0 {
+            if base == max {0} else {(base + d).min(max)}
+        } else if d < 0 {
+            if base == 0 {max} else {(base + d).max(0)}
+        } else {
+            base
+        };
+
+        let next_row = next_row as usize;
         let raw_idx = inner.visible_indices[next_row] as usize;
         let next_id = inner.files.get(raw_idx)?.id;
 

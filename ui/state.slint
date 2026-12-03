@@ -28,8 +28,7 @@ export global AppState {
     callback set-screen(AppScreen);
     callback set-layout(FilesLayout);
     callback open-file(int);
-    callback next-file();
-    callback prev-file();
+    callback shift-file(int);
 
 
     callback hover-preview-start(int);
@@ -58,6 +57,7 @@ export global PlayerState {
     in-out property <float> duration-ms: 0.0;
     in-out property <float> position-ms: 0.0;
     in-out property <int> volume: 0;
+    in-out property <bool> muted: true;
 
     in property <image> video-frame;
     in property <image> image-frame;
@@ -81,6 +81,7 @@ export global PlayerState {
     callback toggle-mute();
     callback select-audio-track(int);
     callback select-subtitle-track(int);
+    callback shift-volume(int);
 }
 
 
