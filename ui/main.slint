@@ -103,6 +103,11 @@ export component MainWindow inherits Window {
                 }
                 return accept;
             } 
+
+            if event.text == Key.Space {
+                PlayerState.toggle-pause();
+                return accept;
+            }
             return reject;
         }
     }
@@ -112,6 +117,7 @@ export component MainWindow inherits Window {
     if AppState.screen == AppScreen.Settings : Settings {}
     if AppState.screen == AppScreen.Files : Files {
         files: root.files;
+        is-fullscreen: root.is-fullscreen;
         toggle-fullscreen => {root.is-fullscreen = !root.is-fullscreen}
     }
 

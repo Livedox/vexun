@@ -36,6 +36,9 @@ macro_rules! bind {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     ffmpeg::init()?;
+    slint::BackendSelector::new()
+       .backend_name("winit".into())
+       .select()?;
     let ui = MainWindow::new()?;
     let app = AppController::new(&ui);
     
@@ -66,6 +69,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         bind!(app, |v| app.set_layout(v)));
     state.on_copy_to_folder(bind!(app, |id| app.copy_to_folder(id, false)));
     state.on_copy_to_last_folder(bind!(app, |id| app.copy_to_folder(id, true)));
+    state.on_set_cursor_visible(bind!(app, |v| app.set_cursor_visible(v)));
 
     let state = ui.global::<SettingsState>();
     state.on_set_theme_mode(bind!(app, |m| app.set_theme_mode(m)));

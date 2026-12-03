@@ -78,6 +78,18 @@ export component BigFileDisplay inherits Rectangle {
         property <bool> recently-hovered: false;
         property <bool> is-shown: controls-area.has-hover || recently-hovered || PlayerState.paused;
 
+        property <bool> cursor-visible: true;
+
+        cursor-timer := Timer {
+            interval: 2500ms;
+            triggered => {
+                self.running = false;
+                if (!PlayerState.paused) {
+                    AppState.set-cursor_visible(false);
+                }
+            }
+        }
+
         Image {
             z: 0;
             source: PlayerState.video-frame;
@@ -86,8 +98,36 @@ export component BigFileDisplay inherits Rectangle {
             image-fit: contain;
         }
 
-        VerticalLayout {
+
+        TouchArea {
             z: 1;
+            x: (video-box.cursor-visible || PlayerState.paused) ? 0px : 1px;
+            mouse-cursor: (video-box.cursor-visible || PlayerState.paused) ? default : none;
+
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.move) {
+                    AppState.set-cursor_visible(true);
+                    cursor-timer.restart();
+                }
+            }
+        }
+
+        // TouchArea {
+        //     z: 1;
+        //     mouse-cursor: (video-box.cursor-visible || PlayerState.paused) ? default : none;
+
+        //     pointer-event(event) => {
+        //         if (event.kind == PointerEventKind.move) {
+        //             debug(event);
+        //             video-box.cursor-visible = true;
+        //             cursor-timer.restart();
+        //         }
+        //     }
+        // }
+
+
+        VerticalLayout {
+            z: 2;
             width: 100%;
             height: 100%;
             alignment: end;
@@ -107,11 +147,11 @@ export component BigFileDisplay inherits Rectangle {
         }
 
         SideNavButtons {
-            z: 2;
+            z: 3;
         }
 
         controls-area := TouchArea {
-            z: 3;
+            z: 4;
             x: 0;
             y: parent.height - self.height;
             width: 100%;
@@ -130,8 +170,11 @@ export component BigFileDisplay inherits Rectangle {
                 if (self.has-hover) {
                     hide-timer.running = false;
                     video-box.recently-hovered = true;
+                    video-box.cursor-visible = true;
                 } else {
                     hide-timer.running = true;
+                    cursor-timer.running = false;
+                    cursor-timer.running = true;
                 }
             }
 

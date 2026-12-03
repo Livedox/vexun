@@ -4,6 +4,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use slint::winit_030::WinitWindowAccessor;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, ToSharedString, VecModel, Weak};
 
 use crate::audio::AudioEngine;
@@ -12,7 +13,7 @@ use crate::file_model::FileModel;
 use crate::file_walker::{FILE_SEARCH_CURRENTLY, spawn_file_worker};
 use crate::playback::PlaybackSession;
 use crate::utils::get_wallpaper_theme_color;
-use crate::{AppScreen, AppState, Colors, FilesLayout, FilterMode, LangOption, MainWindow, PlayerState, SettingsState, SortMode, ThemeColor, ThemeMode};
+use crate::{AppScreen, AppState, Colors, FileType, FilesLayout, FilterMode, LangOption, MainWindow, PlayerState, SettingsState, SortMode, ThemeColor, ThemeMode};
 
 
 #[inline]
@@ -110,6 +111,7 @@ pub struct AppController {
     pub hovered_id: Cell<i32>,
     pub browse_cancel: RefCell<Arc<AtomicBool>>,
     pub dialog_open: Cell<bool>,
+    pub cursor_visible: Cell<bool>,
 
     pub copy_path: RefCell<Option<PathBuf>>,
 
@@ -156,6 +158,7 @@ impl AppController {
             playback,
             preview_width,
             preview_height,
+            cursor_visible: Cell::new(true),
         })
     }
 
@@ -233,6 +236,17 @@ impl AppController {
 
         let searched = FILE_SEARCH_CURRENTLY.lock().unwrap().clone();
         state.set_scanning_path(searched.unwrap_or_default().into());
+
+        if !self.cursor_visible.get() {
+            let data = self.files.row_data(state.get_active_file_row() as usize);
+            let r = data.map_or(true, |d| d.r#type != FileType::Video);
+            if state.get_screen() != AppScreen::Files ||
+                state.get_layout() != FilesLayout::Single ||
+                r
+            {
+                self.set_cursor_visible(true);
+            }
+        }
 
         self.playback.tick(&ui);
     }
@@ -488,6 +502,16 @@ impl AppController {
                     .to_shared_string();
                 ui.invoke_notify(msg);
             }
+        });
+    }
+
+
+    pub fn set_cursor_visible(&self, v: bool) {
+        if self.cursor_visible.get() == v {return};
+        let Some(ui) = self.ui.upgrade() else {return};
+        self.cursor_visible.set(v);
+        ui.window().with_winit_window(|w| {
+            w.set_cursor_visible(v);
         });
     }
 }

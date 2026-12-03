@@ -5,7 +5,7 @@ edition = "2024"
 
 
 [dependencies]
-slint = { version = "1.19.1", features = ["image-default-formats", "gettext"] }
+slint = { version = "1.19.1", features = ["image-default-formats", "gettext", "unstable-winit-030"] }
 rfd = "0.18.0"
 thiserror = "1"
 cpal = "0.18.2"
