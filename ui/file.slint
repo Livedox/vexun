@@ -1,14 +1,40 @@
-import { FileType } from "file-type.slint";
 import { VerticalBox } from "std-widgets.slint";
-import { FileImage } from "tile.slint";
 import { Colors } from "colors.slint";
-import { FileData } from "file-data.slint";
 import { AppState, PlayerState } from "state.slint";
 import { LinkText } from "link-text.slint";
 import { ImageButton } from "image-button.slint";
 import { SmallTimeline } from "small-timeline.slint";
 import { Sound } from "sound.slint";
+import { FileData, FileType } from "types.slint";
 
+
+export component FileImage inherits Rectangle {
+    background: Colors.tertiary-container;
+
+    in property <FileType> type: Other;
+    in property <image> icon;
+    in property <image> backup-icon:
+        type == FileType.Image ? @image-url("../assets/image-preview.svg") :
+        type == FileType.Video ? @image-url("../assets/video-preview.svg") :
+        type == FileType.Audio ? @image-url("../assets/audio-preview.svg") :
+            @image-url("../assets/other-preview.svg");
+
+
+    if icon.width > 0: Image {
+        source: root.icon;
+        width: parent.width;
+        height: parent.height;
+        image-fit: contain;
+    }
+
+    if icon.width == 0: Image {
+        source: root.backup-icon;
+        colorize: Colors.on-tertiary-container;
+        width: parent.width;
+        height: parent.height;
+        image-fit: contain;
+    }
+}
 
 export component FileDisplay inherits Rectangle {
     in property <FileData> file: {
@@ -17,6 +43,9 @@ export component FileDisplay inherits Rectangle {
         type: FileType.Other,
     };
     in property <int> file-idx;
+
+    property <length> preview-width: AppState.preview-width;
+    property <length> preview-height: AppState.preview-height;
 
     property <bool> hovered: touch.has-hover ||
         timeline.hovered || sound.hovered ||
@@ -52,14 +81,14 @@ export component FileDisplay inherits Rectangle {
     }
 
     width: 100%;
-    height: 108px;
+    height: preview-height;
     background: hovered ? Colors.tertiary-container : Colors.surface-container-high;
     
     HorizontalLayout {
         if has-small-audio : Rectangle {
             background: Colors.surface;
-            width: 192px;
-            height: 108px;
+            width: preview-width;
+            height: preview-height;
             HorizontalLayout {
                 alignment: space-around;
                 for bar in file.audio-bars : Rectangle {
@@ -75,14 +104,14 @@ export component FileDisplay inherits Rectangle {
         }
 
         if has-preview : FileImage {
-            width: 192px;
-            height: 108px;
+            width: preview-width;
+            height: preview-height;
             icon: file.icon;
             type: file.type;
         }
 
         if has-image: Rectangle {
-            width: 192px;
+            width: preview-width;
             height: 108px;
             Image {
                 width: 100%;
@@ -94,8 +123,8 @@ export component FileDisplay inherits Rectangle {
 
         if has-audio : Rectangle {
             background: Colors.surface;
-            width: 192px;
-            height: 108px;
+            width: preview-width;
+            height: preview-height;
             HorizontalLayout {
                 alignment: space-around;
                 for bar in PlayerState.spectrum-bars : Rectangle {
@@ -111,8 +140,8 @@ export component FileDisplay inherits Rectangle {
         }
 
         if has-video: Rectangle {
-            width: 192px;
-            height: 108px;
+            width: preview-width;
+            height: preview-height;
             Image {
                 width: 100%;
                 height: 100%;
@@ -122,7 +151,7 @@ export component FileDisplay inherits Rectangle {
         }   
 
         Rectangle {
-            height: 108px;
+            height: preview-height;
             vertical-stretch: 0;
 
             VerticalLayout {
@@ -170,7 +199,7 @@ export component FileDisplay inherits Rectangle {
                         position-ms: PlayerState.position-ms;
                         duration-ms: PlayerState.duration-ms;
                         paused: PlayerState.paused;
-                        
+
                         seek(v) => {PlayerState.seek-ms(v);}
                         play-pause => {PlayerState.toggle-pause();}
                     }

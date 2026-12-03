@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Colors } from "colors.slint";
 import { SettingsState } from "state.slint";
-import { LangOption } from "lang-option.slint";
+import { LangOption } from "types.slint";
 
 export component LanguageSelector inherits Rectangle {
     property <[LangOption]> options: SettingsState.supported_langs;

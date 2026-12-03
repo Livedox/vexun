@@ -111,6 +111,8 @@ pub struct AppController {
     pub copy_path: RefCell<Option<PathBuf>>,
 
     pub playback: PlaybackSession,
+    pub preview_width: u32,
+    pub preview_height: u32,
 }
 
 
@@ -136,6 +138,10 @@ impl AppController {
         let langs = ModelRc::from(Rc::new(VecModel::from(langs)));
         settings.set_supported_langs(langs);
 
+        let state = ui.global::<AppState>();
+        let preview_width = state.get_preview_width() as u32;
+        let preview_height = state.get_preview_height() as u32;
+
         Rc::new(Self {
             ui: ui.as_weak(),
             config,
@@ -145,6 +151,8 @@ impl AppController {
             dialog_open: Cell::new(false),
             copy_path: RefCell::new(None),
             playback,
+            preview_width,
+            preview_height,
         })
     }
 
@@ -204,7 +212,8 @@ impl AppController {
 
     pub fn hover_preview_start(&self, id: i32) {
         self.hovered_id.set(id);
-        self.open_file_at(id, (192, 108, true));
+        let size = (self.preview_width, self.preview_height, true);
+        self.open_file_at(id, size);
     }
 
     pub fn hover_preview_end(&self, id: i32) {

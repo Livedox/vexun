@@ -1,10 +1,12 @@
 import { ThemeColor } from "./setting/color-swatch.slint";
 import { ThemeMode } from "./setting/theme-mod.slint";
-import { LangOption } from "lang-option.slint";
-import { FilterMode, SortMode, TrackInfo, CurrentSubtitle, AppScreen, FilesLayout } from "types.slint";
+import { FilterMode, SortMode, TrackInfo, CurrentSubtitle, AppScreen, FilesLayout, LangOption } from "types.slint";
 
 
 export global AppState {
+    out property <length> preview-width: 192px;
+    out property <length> preview-height: 108px;
+
     in-out property <AppScreen> screen: AppScreen.Main;
     in-out property <FilesLayout> layout: FilesLayout.List;
     in-out property <int> active-file-row: 0;

@@ -58,3 +58,26 @@ export enum FilesLayout {
     List,
     Single,
 }
+
+export struct LangOption {
+    code: string,
+    label: string,
+}
+
+export enum FileType {
+    AnimatedImage,
+    Image,
+    Video,
+    Audio,
+    Other,
+}
+
+export struct FileData {
+    id: int,
+    name: string,
+    path: string,
+    type: FileType,
+    icon: image,
+    has_audio_preview: bool,
+    audio_bars: [float],
+}
