@@ -74,8 +74,8 @@ impl FileModelInner {
         self.visible_indices.iter().position(|&idx| idx == raw_idx)
     }
 
-
-    fn has_active_filters(&self) -> bool {
+    #[allow(dead_code)]
+    pub fn has_active_filters(&self) -> bool {
         self.filter_text.is_some()
             || !self.filter_mode.animated_image
             || !self.filter_mode.image

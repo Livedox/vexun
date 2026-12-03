@@ -1,28 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-use std::cell::RefCell;
-use std::collections::VecDeque;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-use ffmpeg_next::ffi::SwrContext;
-use ffmpeg_next::format::Sample;
 use ffmpeg_next as ffmpeg;
-use ffmpeg::format::{input, Pixel};
-use ffmpeg::media::Type;
-use ffmpeg::software::scaling::{context::Context, flag::Flags};
-use ffmpeg::util::frame::video::Video;
-use ringbuf::HeapRb;
-use ringbuf::traits::Producer;
-use slint::{Image, Model, ModelError, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, Timer, TimerMode, VecModel};
-use directories::ProjectDirs;
+use slint::{Timer, TimerMode};
 
-use crate::audio::AudioEngine;
-use crate::config::{Config, ConfigStore};
 use crate::controller::AppController;
-use crate::file_model::FileModel;
-use crate::media_engine::{MediaEngine, PlayerCommand};
-use crate::file_walker::{FILE_SEARCH_CURRENTLY, spawn_file_worker};
 
 pub mod utils;
 pub mod config;

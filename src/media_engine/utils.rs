@@ -1,18 +1,5 @@
-use ffmpeg::ChannelLayout;
-use ffmpeg::format::Pixel;
-use ffmpeg::format::sample::{Sample, Type as SampleType};
-use ffmpeg::media::Type;
-use ffmpeg::software::resampling::Context as SwrContext;
-use ffmpeg::software::scaling::{context::Context as SwsContext, flag::Flags};
 use ffmpeg::util::frame;
 use ffmpeg_next as ffmpeg;
-use flume::{Receiver, Sender};
-use ringbuf::HeapProd;
-use ringbuf::traits::Producer;
-use std::path::PathBuf;
-use std::sync::Arc;
-use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
 use spectrum_analyzer::scaling::divide_by_N_sqrt;
 use spectrum_analyzer::windows::hann_window;
 use spectrum_analyzer::{FrequencyLimit, NonNegF32, samples_fft_to_spectrum};

@@ -1,23 +1,13 @@
-use ffmpeg::ChannelLayout;
 use ffmpeg::format::Pixel;
-use ffmpeg::format::sample::{Sample, Type as SampleType};
-use ffmpeg::media::Type;
-use ffmpeg::software::resampling::Context as SwrContext;
 use ffmpeg::software::scaling::{context::Context as SwsContext, flag::Flags};
 use ffmpeg::util::frame;
 use ffmpeg_next as ffmpeg;
 use flume::{Receiver, Sender};
-use ringbuf::HeapProd;
-use ringbuf::traits::Producer;
-use std::path::PathBuf;
-use std::sync::Arc;
-use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::thread::{self};
+use std::time::Duration;
 
-use crate::audio::AudioEngine;
 use crate::media_clock::MediaClock;
 use crate::media_engine::utils::{pts_to_us, strip_stride};
-use crate::media_engine::{MediaEngine, PlayerCommand};
 use crate::utils::fit_size;
 
 pub struct DecodedVideoFrame {

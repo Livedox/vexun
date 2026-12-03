@@ -13,7 +13,7 @@ use crate::audio::AudioEngine;
 use crate::media_clock::MediaClock;
 use crate::media_engine::{MediaEngine, MediaOutputs, PlayerCommand, PlayerEvent, SubtitleEvent};
 use crate::{
-    PlayerState, AppState, CurrentSubtitle, FileType, KaraokeKind, MainWindow, SubtitleTextFormat,
+    PlayerState, CurrentSubtitle, FileType, KaraokeKind, MainWindow, SubtitleTextFormat,
     SubtitleTextPart, TrackInfo,
 };
 

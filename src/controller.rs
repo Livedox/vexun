@@ -1,79 +1,18 @@
 use std::cell::{Cell, RefCell};
-use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use slint::{Color, ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, ToSharedString, VecModel, Weak};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, ToSharedString, VecModel, Weak};
 
 use crate::audio::AudioEngine;
-use crate::config::{self, Config, ConfigStore, SUPPORTED_LANGS};
+use crate::config::{self, ConfigStore, SUPPORTED_LANGS};
 use crate::file_model::FileModel;
 use crate::file_walker::{FILE_SEARCH_CURRENTLY, spawn_file_worker};
-use crate::media_clock::MediaClock;
-use crate::media_engine::{MediaEngine, MediaOutputs, PlayerCommand, PlayerEvent};
 use crate::playback::PlaybackSession;
 use crate::utils::get_wallpaper_theme_color;
-use crate::{AppScreen, AppState, Colors, CurrentSubtitle, FileType, FilesLayout, FilterMode, KaraokeKind, LangOption, MainWindow, PlayerState, SettingsState, SortMode, SubtitleTextFormat, SubtitleTextPart, ThemeColor, ThemeMode, TrackInfo};
-
-
-#[derive(Default)]
-pub struct MediaData {
-    pub subtitles_tracks: Rc<VecModel<TrackInfo>>,
-    pub audio_tracks: Rc<VecModel<TrackInfo>>,
-    pub paused: Cell<bool>,
-    pub duration: Cell<i64>,
-    pub current_time: Cell<i64>,
-}
-
-impl MediaData {
-    pub fn apply_tracks(
-        &self,
-        tracks: Vec<crate::media_engine::TrackInfo>
-    ) {
-        self.audio_tracks.clear();
-        self.subtitles_tracks.clear();
-
-        for track in tracks {
-            match track.kind {
-                crate::media_engine::TrackKind::Video => {},
-                crate::media_engine::TrackKind::Audio => {
-                    let title = track.title.unwrap_or_default();
-                    let lang = track.language.unwrap_or_default();
-                    self.audio_tracks.push(TrackInfo {
-                        id: track.index as i32,
-                        title: title.to_shared_string(),
-                        lang: lang.to_shared_string(),
-                    });
-                },
-                crate::media_engine::TrackKind::Subtitle => {
-                    let title = track.title.unwrap_or_default();
-                    let lang = track.language.unwrap_or_default();
-                    self.subtitles_tracks.push(TrackInfo {
-                        id: track.index as i32,
-                        title: title.to_shared_string(),
-                        lang: lang.to_shared_string(),
-                    });
-                },
-            }
-        }
-    }
-
-    pub fn time(&self) -> i64 {self.current_time.get()}
-
-    pub fn set_time(&self, mut time: i64) {
-        let duration = self.duration.get();
-        time = time.clamp(0, duration);
-        self.current_time.set(time);
-    }
-
-    pub fn toggle_paused(&self) -> bool {
-        let v = self.paused.get();
-        self.paused.set(!v);
-        v
-    }
-}
+use crate::{AppScreen, AppState, Colors, FilesLayout, FilterMode, LangOption, MainWindow, PlayerState, SettingsState, SortMode, ThemeColor, ThemeMode};
 
 
 #[inline]
@@ -173,6 +112,7 @@ pub struct AppController {
 
     pub playback: PlaybackSession,
 }
+
 
 impl AppController {
     pub fn new(ui: &MainWindow) -> Rc<Self> {
@@ -506,13 +446,14 @@ impl AppController {
         let app = Rc::clone(self);
 
         let _ = slint::spawn_local(async move {
-            let mut copy_path = app.copy_path.borrow_mut();
+            let copy_path = {app.copy_path.borrow().clone()};
             let folder = if last_folder && copy_path.is_some() {
-                copy_path.clone().unwrap()
+                copy_path.unwrap()
             } else {
                 if app.dialog_open.replace(true) {
                     return;
                 }
+
                 let Some(handle) = rfd::AsyncFileDialog::new()
                     .pick_folder().await else {
                     app.dialog_open.replace(false);
@@ -520,6 +461,7 @@ impl AppController {
                 };
                 app.dialog_open.replace(false);
                 let p = handle.path().to_path_buf();
+                let mut copy_path = app.copy_path.borrow_mut();
                 *copy_path = Some(p.clone());
                 p
             };

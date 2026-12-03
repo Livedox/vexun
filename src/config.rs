@@ -1,4 +1,4 @@
-use std::{cell::RefCell, path::Path};
+use std::cell::RefCell;
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use crate::config::theme::{Theme, ThemeColor, ThemeMode};

@@ -294,7 +294,7 @@ fn try_open_stream(
             Arc::clone(needs_reconnect),
         ) {
             if stream.play().is_ok() {
-                let mut priority = device_priority(&device);
+                let priority = device_priority(&device);
                 return Some((stream, sr, ch, priority));
             }
         }

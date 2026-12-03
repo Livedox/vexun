@@ -1,7 +1,4 @@
-use std::error::Error;
 
-use image::ImageReader;
-use image::imageops::FilterType;
 use material_colors::{color::Rgb, theme::ThemeBuilder};
 use material_colors::scheme::Scheme;
 use serde::{Deserialize, Serialize};

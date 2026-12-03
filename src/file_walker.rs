@@ -1,8 +1,8 @@
 use crate::file_model::FileEntry;
-use crate::{FileData, FileType};
+use crate::FileType;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::Mutex;
 
 pub static ID: AtomicI32 = AtomicI32::new(0);
 
