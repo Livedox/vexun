@@ -6,6 +6,8 @@ export component LinkText inherits Rectangle {
     in property <length> font-size: 14px;
     in property <TextOverflow> overflow: clip;
     out property <bool> hovered: touch.has-hover;
+    in property <length> text-y: 0px;
+    in property <float> line-height-factor: 1.0;
 
     callback clicked <=> touch.clicked;
 
@@ -13,10 +15,12 @@ export component LinkText inherits Rectangle {
     height: label.height + 2px;
 
     label := Text {
+        y: text-y;
         text: root.text;
         color: touch.pressed ? root.text-color.darker(0.3) : root.text-color;
         font-size: root.font-size;
         overflow: root.overflow;
+        line-height-factor: root.line-height-factor;
     }
 
     Rectangle {
@@ -25,6 +29,7 @@ export component LinkText inherits Rectangle {
         height: 1px;
         background: label.color;
     }
+
 
     touch := TouchArea {
         mouse-cursor: pointer;

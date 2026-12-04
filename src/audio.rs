@@ -122,7 +122,7 @@ pub struct AudioEngine {
     needs_reconnect: Arc<AtomicBool>,
     cmd_tx: Sender<AudioThreadCmd>,
     last_retry: Instant,
-    join_handle: Option<JoinHandle<()>>,
+    _join_handle: Option<JoinHandle<()>>,
 }
 
 impl AudioEngine {
@@ -177,7 +177,7 @@ impl AudioEngine {
                 needs_reconnect,
                 cmd_tx,
                 last_retry: Instant::now() - Duration::from_secs(1),
-                join_handle: Some(join_handle),
+                _join_handle: Some(join_handle),
             },
         )
     }
@@ -215,9 +215,6 @@ impl AudioEngine {
 impl Drop for AudioEngine {
     fn drop(&mut self) {
         let _ = self.cmd_tx.send(AudioThreadCmd::Shutdown);
-        if let Some(h) = self.join_handle.take() {
-            let _ = h.join();
-        }
     }
 }
 
@@ -235,13 +232,11 @@ fn run_cpal_manager(
 
     if let Some((s, sr, ch, name)) = try_open_stream(&consumer, &clock, &volume, &needs_reconnect) {
         stream = Some(s);
-        println!("Work!");
         current_name = name;
         if let Some(tx) = init_tx.take() {
             let _ = tx.send((sr, ch));
         }
     } else {
-        println!("Fail!");
         needs_reconnect.store(true, Ordering::Relaxed);
         if let Some(tx) = init_tx.take() {
             let _ = tx.send((48_000, 2));
@@ -254,6 +249,7 @@ fn run_cpal_manager(
             Ok(AudioThreadCmd::Shutdown) |
                 Err(RecvTimeoutError::Disconnected) => {
                 stream.take();
+                println!("Disk");
                 break;
             }
             Err(RecvTimeoutError::Timeout) => {

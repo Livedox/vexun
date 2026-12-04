@@ -24,6 +24,7 @@ export component FileImage inherits Rectangle {
         width: parent.width;
         height: parent.height;
         image-fit: contain;
+        image-rendering: icon.width * 1px < root.width ? pixelated : smooth;
     }
 
     if icon.width == 0: Image {
@@ -75,15 +76,14 @@ export component FileDisplay inherits Rectangle {
         }
     }
 
-    touch := TouchArea {
-        mouse-cursor: pointer;
-    }
+    touch := TouchArea {}
 
     width: 100%;
     height: preview-height;
     background: hovered ? Colors.surface-container : Colors.surface-container-low;
 
     HorizontalLayout {
+        width: 100%;
         if has-small-audio || has-audio : SpectrumBars {
             width: preview-width;
             height: preview-height;
@@ -106,62 +106,70 @@ export component FileDisplay inherits Rectangle {
                 source: has-video ? PlayerState.video-frame :
                     PlayerState.image-frame;
                 image-fit: contain;
+                image-rendering: has-image &&
+                    self.source.width * 1px < self.width ? pixelated : smooth;
             }
         }  
 
-        Rectangle {
-            height: preview-height;
+        VerticalLayout {
+            padding-left: 10px;
             vertical-stretch: 0;
+            width: root.width - preview-width;
 
             VerticalLayout {
                 padding-left: 10px;
-                vertical-stretch: 0;
-
-                HorizontalLayout {
-                    name := LinkText {
-                        text: file.name;
-                        text-color: Colors.on-surface;
-                        font-size: 20px;
-                        overflow: elide;
-                        clicked => {AppState.open-file(file.id)}
-                    }
-
-                    HorizontalLayout {
-                        fast-copy := ImageButton {
-                            icon: @image-url("../assets/copy-fast.svg");
-                            width: 40px;
-                            height: 40px;
-                            colorize: Colors.primary;
-                            clicked => {AppState.copy-to-last-folder(file.id)}
-                        }
-                        copy := ImageButton {
-                            icon: @image-url("../assets/copy.svg");
-                            width: 40px;
-                            height: 40px;
-                            colorize: Colors.primary;
-                            clicked => {AppState.copy-to-folder(file.id)}
-                        }
-                    }
+                width: 100%;
+                name := LinkText {
+                    width: 100%;
+                    text: file.name;
+                    text-color: Colors.on-surface;
+                    font-size: 20px;
+                    overflow: elide;
+                    clicked => {AppState.open-file(file.id)}
                 }
 
                 Text {
+                    width: 100%;
                     text: file.path;
                     color: Colors.on-surface;
                     font-size: 16px;
                     overflow: elide;
                 }
+            }
 
+            HorizontalLayout {
                 HorizontalLayout {
-                    timeline := SmallTimeline {
-                        visible: has-timeline;
-                        slider-color: Colors.tertiary;
-                        position-ms: PlayerState.position-ms;
-                        duration-ms: PlayerState.duration-ms;
-                        paused: PlayerState.paused;
-
-                        seek(v) => {PlayerState.seek-ms(v);}
-                        play-pause => {PlayerState.toggle-pause();}
+                    fast-copy := ImageButton {
+                        icon: @image-url("../assets/copy-fast.svg");
+                        width: 40px;
+                        height: 40px;
+                        colorize: Colors.primary;
+                        clicked => {AppState.copy-to-last-folder(file.id)}
                     }
+                    copy := ImageButton {
+                        icon: @image-url("../assets/copy.svg");
+                        width: 40px;
+                        height: 40px;
+                        colorize: Colors.primary;
+                        clicked => {AppState.copy-to-folder(file.id)}
+                    }
+
+                    Rectangle {width: 10px;height: 45px;}
+                }
+                HorizontalLayout {
+                    VerticalLayout {
+                        alignment: center;
+                        timeline := SmallTimeline {
+                            visible: has-timeline;
+                            slider-color: Colors.tertiary;
+                            position-ms: PlayerState.position-ms;
+                            duration-ms: PlayerState.duration-ms;
+                            paused: PlayerState.paused;
+
+                            seek(v) => {PlayerState.seek-ms(v);}
+                            play-pause => {PlayerState.toggle-pause();}
+                        }
+                    }   
                     Rectangle { width: 20px; }
                     sound := Sound {
                         visible: has-timeline;

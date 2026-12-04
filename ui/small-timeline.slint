@@ -22,7 +22,7 @@ export component SmallTimeline inherits Rectangle {
 
         img := ImageButton {
             icon: root.paused ? @image-url("../assets/play.svg")
-                              : @image-url("../assets/pause.svg");
+                                : @image-url("../assets/pause.svg");
             colorize: slider-color;
             clicked => { root.play-pause(); }
         }
@@ -32,7 +32,7 @@ export component SmallTimeline inherits Rectangle {
             thumb-color: slider-color;
 
             horizontal-stretch: 1;
-            height: parent.height;
+            height: root.height;
 
             max: Math.max(root.duration-ms, 1);
             value: root.drag-position-ms >= 0

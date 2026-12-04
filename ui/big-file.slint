@@ -56,11 +56,16 @@ component SideNavButtons inherits Rectangle {
 }
 
 export component BigFileDisplay inherits Rectangle {
+    in property <ImageFit> image-fit: contain;
+    in property <ImageRendering> image-rendering: smooth;
+
     in property <FileData> file: {
         name: "Error",
         path: "C:/Error/Error",
         type: FileType.Video,
     };
+
+    callback toggle-fullscreen();
 
     if file.type == FileType.Image ||
         file.type == FileType.AnimatedImage : Rectangle {
@@ -68,7 +73,8 @@ export component BigFileDisplay inherits Rectangle {
             source: PlayerState.image-frame;
             width: 100%;
             height: 100%;
-            image-fit: contain;
+            image-fit: root.image-fit;
+            image-rendering: root.image-rendering;
         }
 
         SideNavButtons { z: 1; }
@@ -92,10 +98,11 @@ export component BigFileDisplay inherits Rectangle {
 
         Image {
             z: 0;
+            visible: file.id == PlayerState.video-id;
             source: PlayerState.video-frame;
             width: 100%;
             height: 100%;
-            image-fit: contain;
+            image-fit: root.image-fit;
         }
 
 
@@ -111,20 +118,6 @@ export component BigFileDisplay inherits Rectangle {
                 }
             }
         }
-
-        // TouchArea {
-        //     z: 1;
-        //     mouse-cursor: (video-box.cursor-visible || PlayerState.paused) ? default : none;
-
-        //     pointer-event(event) => {
-        //         if (event.kind == PointerEventKind.move) {
-        //             debug(event);
-        //             video-box.cursor-visible = true;
-        //             cursor-timer.restart();
-        //         }
-        //     }
-        // }
-
 
         VerticalLayout {
             z: 2;
@@ -183,7 +176,7 @@ export component BigFileDisplay inherits Rectangle {
                 y: parent.height - self.height;
                 width: 100%;
 
-                opacity: video-box.is-shown ? 1.0 : 0.0;
+                opacity: video-box.is-shown ? 0.92 : 0.0;
                 animate opacity { duration: 200ms; easing: ease-in-out; }
 
                 audio-tracks: PlayerState.audio-tracks;
@@ -202,6 +195,7 @@ export component BigFileDisplay inherits Rectangle {
                 toggle-mute() => PlayerState.toggle-mute();
                 select-audio-track(v) => PlayerState.select-audio-track(v);
                 select-subtitle-track(v) => PlayerState.select-subtitle-track(v);
+                toggle-fullscreen => {toggle-fullscreen()}
             }
         }
     }
@@ -210,6 +204,7 @@ export component BigFileDisplay inherits Rectangle {
         SpectrumBars {
             y: 0;
             z: 0;
+            visible: file.id == PlayerState.audio-id;
             width: 100%;
             height: parent.height - audio-controls.height;
             bars: PlayerState.spectrum-bars;
@@ -231,8 +226,6 @@ export component BigFileDisplay inherits Rectangle {
                 y: parent.height - self.height;
                 width: 100%;
 
-                audio-tracks: PlayerState.audio-tracks;
-                subtitle-tracks: PlayerState.subtitle-tracks;
                 duration-ms: PlayerState.duration-ms;
                 position-ms: PlayerState.position-ms;
                 volume: PlayerState.volume;
@@ -245,8 +238,7 @@ export component BigFileDisplay inherits Rectangle {
                 skip-forward => PlayerState.skip-forward();
                 set-volume(v) => PlayerState.set-volume(v);
                 toggle-mute() => PlayerState.toggle-mute();
-                select-audio-track(v) => PlayerState.select-audio-track(v);
-                select-subtitle-track(v) => PlayerState.select-subtitle-track(v);
+                toggle-fullscreen => {toggle-fullscreen()}
             }
         }
     }

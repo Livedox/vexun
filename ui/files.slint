@@ -116,6 +116,9 @@ export component Files inherits Rectangle {
         || root.top-recently-hovered
         || root.is-filter;
 
+    property <ImageFit> image-fit: contain;
+    property <ImageRendering> image-rendering: smooth;
+
     callback toggle-fullscreen();
 
     Rectangle {
@@ -135,6 +138,9 @@ export component Files inherits Rectangle {
             width: 100%;
             height: 100%;
             file: root.files[AppState.active-file-row];
+            toggle-fullscreen => {toggle-fullscreen()};
+            image-fit: root.image-fit;
+            image-rendering: root.image-rendering;
         }
     }
 
@@ -167,9 +173,9 @@ export component Files inherits Rectangle {
         hotbar := Rectangle {
             x: 0;
             y: 0;
+            background: Colors.surface-container-low;
             width: 100%;
             height: 30px;
-            background: Colors.tertiary-container;
 
             opacity: root.top-bar-shown ? 1.0 : 0.0;
             animate opacity {
@@ -178,26 +184,56 @@ export component Files inherits Rectangle {
             }
 
             HorizontalLayout {
-                LinkText {
-                    text: @tr("Back");
-                    text-color: Colors.primary;
-                    clicked => {
-                        if AppState.layout == FilesLayout.List {
-                            AppState.set-screen(AppScreen.Main);
-                        }
-                        if AppState.layout == FilesLayout.Single {
-                            AppState.set-layout(FilesLayout.List);
+                Rectangle {width: 10px;}
+
+                VerticalLayout {
+                    height: 100%;
+                    alignment: center;
+                    LinkText {
+                        text: @tr("Back");
+                        text-color: Colors.primary;
+                        font-size: 19px;
+                        text-y: -1px;
+                        line-height-factor: 0.65;
+
+                        clicked => {
+                            if AppState.layout == FilesLayout.List {
+                                AppState.set-screen(AppScreen.Main);
+                            }
+                            if AppState.layout == FilesLayout.Single {
+                                AppState.set-layout(FilesLayout.List);
+                            }
                         }
                     }
                 }
 
-                Text {
-                    text: root.files[AppState.active-file-row].name;
-                    color: Colors.on-tertiary-container;
-                }
+                Rectangle {width: 10px;}
 
                 VerticalLayout {
+                    horizontal-stretch: 0;
+                    Text {
+                        text: root.files[AppState.active-file-row].name;
+                        color: Colors.on-surface;
+                        line-height-factor: 0.7;
+                        font-size: 18px;
+                        overflow: elide;
+                    }
+    
+                    Text {
+                        text: AppState.scanning-path;
+                        color: Colors.on-surface;
+                        font-size: 8px;
+                        overflow: elide;
+                    }
+                }
+
+                Rectangle {width: 10px;}
+
+                VerticalLayout {
+                    alignment: center;
+                    height: 100%;
                     HorizontalLayout {
+                        alignment: end;
                         spacing: 5px;
 
                         LinkText {
@@ -217,7 +253,9 @@ export component Files inherits Rectangle {
 
                         Text {
                             text: (AppState.active-file-row + 1) + "/" + files.length;
-                            color: Colors.on-tertiary-container;
+                            color: Colors.tertiary;
+                            font-size: 19px;
+                            line-height-factor: 0.825;
                         }
 
                         LinkText {
@@ -235,28 +273,74 @@ export component Files inherits Rectangle {
                             clicked => { AppState.shift-file(100) }
                         }
                     }
+                }
 
-                    Text {
-                        text: AppState.scanning-path;
-                        color: Colors.on-tertiary-container;
+                Rectangle {width: 20px;}
+
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 5px;
+                        ImageButton {
+                            icon: @image-url("../assets/copy-fast.svg");
+                            visible: AppState.layout == FilesLayout.Single;
+                            width: 26px;
+                            height: 26px;
+                            colorize: Colors.secondary;
+                            clicked => {
+                                AppState.copy-to-last-folder(
+                                    root.files[AppState.active-file-row].id)
+                            }
+                        }
+        
+                        ImageButton {
+                            icon: @image-url("../assets/copy.svg");
+                            visible: AppState.layout == FilesLayout.Single;
+                            width: 26px;
+                            height: 26px;
+                            colorize: Colors.secondary;
+                            clicked => {
+                                AppState.copy-to-last-folder(
+                                    root.files[AppState.active-file-row].id)
+                            }
+                        }
+        
+                        ImageButton {
+                            icon: @image-url("../assets/image-rendering.svg");
+                            colorize: Colors.secondary;
+                            clicked => {
+                                if root.image-rendering == smooth {
+                                    root.image-rendering = pixelated;
+                                } else {
+                                    root.image-rendering = smooth;
+                                }
+                            }
+                        }
+        
+                        ImageButton {
+                            icon: @image-url("../assets/image-fit.svg");
+                            colorize: Colors.secondary;
+                            clicked => {
+                                if root.image-fit == contain {
+                                    root.image-fit = preserve;
+                                } else {
+                                    root.image-fit = contain;
+                                }
+                            }
+                        }
+        
+                        ImageButton {
+                            icon: @image-url("../assets/fullscreen.svg");
+                            colorize: Colors.secondary;
+                            clicked => { toggle-fullscreen() }
+                        }
+        
+                        ImageButton {
+                            icon: @image-url("../assets/filter.svg");
+                            colorize: Colors.secondary;
+                            clicked => { is-filter = !is-filter }
+                        }
                     }
-                }
-
-                ImageButton {
-                    icon: @image-url("../assets/image-resize.svg");
-                    colorize: Colors.primary;
-                }
-
-                ImageButton {
-                    icon: @image-url("../assets/fullscreen.svg");
-                    colorize: Colors.primary;
-                    clicked => { toggle-fullscreen() }
-                }
-
-                ImageButton {
-                    icon: @image-url("../assets/filter.svg");
-                    colorize: Colors.primary;
-                    clicked => { is-filter = !is-filter }
                 }
             }
         }
@@ -264,14 +348,14 @@ export component Files inherits Rectangle {
 
     filter-hover := TouchArea {
         x: parent.width - self.width;
-        y: hotbar.height - 2px;
+        y: hotbar.height - 4px;
         z: 2.0;
         visible: is-filter;
         width: right-layout.preferred-width;
         height: right-layout.preferred-height;
 
         right-panel := Rectangle {
-            background: Colors.tertiary-container;
+            background: Colors.surface-container-low;
             border-bottom-left-radius: 8px;
 
             opacity: root.top-bar-shown ? 1.0 : 0.0;
@@ -294,7 +378,7 @@ export component Files inherits Rectangle {
                             icon: @image-url("../assets/no-sort.svg");
                             width: 26px;
                             height: 26px;
-                            colorize: Colors.primary;
+                            colorize: AppState.sort-mode == SortMode.None ? Colors.secondary : Colors.secondary-container;
                             clicked => { AppState.set_sort_mode(SortMode.None) }
                         }
 
@@ -302,7 +386,7 @@ export component Files inherits Rectangle {
                             icon: @image-url("../assets/name-asc.svg");
                             width: 26px;
                             height: 26px;
-                            colorize: Colors.primary;
+                            colorize: AppState.sort-mode == SortMode.NameAsc ? Colors.secondary : Colors.secondary-container;
                             clicked => { AppState.set_sort_mode(SortMode.NameAsc) }
                         }
 
@@ -310,7 +394,7 @@ export component Files inherits Rectangle {
                             icon: @image-url("../assets/name-desc.svg");
                             width: 26px;
                             height: 26px;
-                            colorize: Colors.primary;
+                            colorize: AppState.sort-mode == SortMode.NameDesc ? Colors.secondary : Colors.secondary-container;
                             clicked => { AppState.set_sort_mode(SortMode.NameDesc) }
                         }
                     }
@@ -327,7 +411,7 @@ export component Files inherits Rectangle {
                                     icon: @image-url("../assets/image-preview.svg");
                                     width: 26px;
                                     height: 26px;
-                                    colorize: Colors.primary;
+                                    colorize: AppState.filter-mode.image ? Colors.secondary : Colors.secondary-container;
                                     clicked => {
                                         AppState.filter-mode.image = !AppState.filter-mode.image;
                                         AppState.set_filter_mode(AppState.filter-mode);
@@ -338,7 +422,7 @@ export component Files inherits Rectangle {
                                     icon: @image-url("../assets/animated.svg");
                                     width: 26px;
                                     height: 26px;
-                                    colorize: Colors.primary;
+                                    colorize: AppState.filter-mode.animated-image ? Colors.secondary : Colors.secondary-container;
                                     clicked => {
                                         AppState.filter-mode.animated-image = !AppState.filter-mode.animated-image;
                                         AppState.set_filter_mode(AppState.filter-mode);
@@ -351,7 +435,7 @@ export component Files inherits Rectangle {
                             icon: @image-url("../assets/audio-preview.svg");
                             width: 26px;
                             height: 26px;
-                            colorize: Colors.primary;
+                            colorize: AppState.filter-mode.audio ? Colors.secondary : Colors.secondary-container;
                             clicked => {
                                 AppState.filter-mode.audio = !AppState.filter-mode.audio;
                                 AppState.set_filter_mode(AppState.filter-mode);
@@ -362,34 +446,10 @@ export component Files inherits Rectangle {
                             icon: @image-url("../assets/video-preview.svg");
                             width: 26px;
                             height: 26px;
-                            colorize: Colors.primary;
+                            colorize: AppState.filter-mode.video ? Colors.secondary : Colors.secondary-container;
                             clicked => {
                                 AppState.filter-mode.video = !AppState.filter-mode.video;
                                 AppState.set_filter_mode(AppState.filter-mode);
-                            }
-                        }
-                    }
-
-                    if AppState.layout == FilesLayout.Single: HorizontalLayout {
-                        ImageButton {
-                            icon: @image-url("../assets/copy-fast.svg");
-                            width: 26px;
-                            height: 26px;
-                            colorize: Colors.primary;
-                            clicked => {
-                                AppState.copy-to-last-folder(
-                                    root.files[AppState.active-file-row].id)
-                            }
-                        }
-
-                        ImageButton {
-                            icon: @image-url("../assets/copy.svg");
-                            width: 26px;
-                            height: 26px;
-                            colorize: Colors.primary;
-                            clicked => {
-                                AppState.copy-to-last-folder(
-                                    root.files[AppState.active-file-row].id)
                             }
                         }
                     }
@@ -397,7 +457,7 @@ export component Files inherits Rectangle {
 
                 Search {
                     placeholder-text: @tr("Search...");
-                    width: 180px;
+                    width: 100%;
                     edited(text) => {
                         AppState.set-search-query(text);
                     }

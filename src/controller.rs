@@ -4,6 +4,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use slint::language::ColorScheme;
 use slint::winit_030::WinitWindowAccessor;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, ToSharedString, VecModel, Weak};
 
@@ -13,7 +14,7 @@ use crate::file_model::FileModel;
 use crate::file_walker::{FILE_SEARCH_CURRENTLY, spawn_file_worker};
 use crate::playback::PlaybackSession;
 use crate::utils::get_wallpaper_theme_color;
-use crate::{AppScreen, AppState, Colors, FileType, FilesLayout, FilterMode, LangOption, MainWindow, PlayerState, SettingsState, SortMode, ThemeColor, ThemeMode};
+use crate::{AppScreen, AppState, Colors, FileType, FilesLayout, FilterMode, LangOption, MainWindow, Palette, PlayerState, SettingsState, SortMode, ThemeColor, ThemeMode};
 
 
 #[inline]
@@ -45,14 +46,14 @@ fn apply_config(config: &ConfigStore, ui: &MainWindow) {
         }
     );
 
-    state.set_theme_mode(
-        match theme.mode {
-            config::theme::ThemeMode::Light => ThemeMode::Light ,
-            config::theme::ThemeMode::Dark => ThemeMode::Dark,
-            config::theme::ThemeMode::System => ThemeMode::System,
-        }
-    );
+    let (tm, scheme) = match theme.mode {
+        config::theme::ThemeMode::Light => (ThemeMode::Light, ColorScheme::Light),
+        config::theme::ThemeMode::Dark => (ThemeMode::Dark, ColorScheme::Dark),
+        config::theme::ThemeMode::System => (ThemeMode::System, ColorScheme::Unknown),
+    };
 
+    state.set_theme_mode(tm);
+    ui.global::<Palette>().set_color_scheme(scheme);
     let player_state = ui.global::<PlayerState>();
     player_state.set_muted(config.muted());
     player_state.set_volume(config.volume());
@@ -170,6 +171,7 @@ impl AppController {
         let Some(ui) = self.ui.upgrade() else { return };
         let state = ui.global::<AppState>();
         let Some(row) = self.files.visible_row_by_id(id) else {return};
+        self.files.set_active_id(id);
         state.set_active_file_row(row as i32);
 
         let Some(data) = self.files.row_data(row) else { return };

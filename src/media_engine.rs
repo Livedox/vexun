@@ -85,7 +85,7 @@ pub enum PlayerEvent {
 pub struct MediaPlayerHandler {
     cmd_tx: Sender<PlayerCommand>,
     pub clock: MediaClock,
-    join_handle: Arc<Option<JoinHandle<()>>>,
+    _join_handle: Arc<Option<JoinHandle<()>>>,
 }
 
 impl MediaPlayerHandler {
@@ -114,9 +114,6 @@ impl MediaPlayerHandler {
 impl Drop for MediaPlayerHandler {
     fn drop(&mut self) {
         let _ = self.cmd_tx.send(PlayerCommand::Shutdown);
-        if let Some(h) = Arc::get_mut(&mut self.join_handle).and_then(|o| o.take()) {
-            let _ = h.join();
-        }
     }
 }
 
@@ -178,7 +175,7 @@ impl MediaEngine {
             MediaPlayerHandler {
                 cmd_tx,
                 clock,
-                join_handle: Arc::new(Some(join_handle)),
+                _join_handle: Arc::new(Some(join_handle)),
             },
             MediaOutputs {
                 events: event_rx,

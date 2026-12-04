@@ -157,6 +157,7 @@ export component PlayerControls inherits Rectangle {
     callback toggle-mute();
     callback select-audio-track(int);
     callback select-subtitle-track(int);
+    callback toggle-fullscreen();
 
     in-out property <bool> audio-menu-open: false;
     in-out property <bool> sub-menu-open: false;
@@ -321,6 +322,26 @@ export component PlayerControls inherits Rectangle {
                                 root.select-subtitle-track(id);
                                 root.sub-menu-open = false;
                             }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    vertical-stretch: 1;
+                    horizontal-stretch: 0;
+                    Rectangle {
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 8px;
+                        background: root.sub-menu-open
+                            ? Colors.secondary-container
+                            : (f.hovered ? Colors.surface-container-high : transparent);
+        
+                        f := ImageButton {
+                            icon: @image-url("../assets/fullscreen.svg");
+                            colorize: Colors.secondary;
+                            clicked => {toggle-fullscreen()}
                         }
                     }
                 }
