@@ -1,4 +1,4 @@
-use cpal::DeviceType;
+use cpal::{DeviceType, ErrorKind};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
@@ -14,6 +14,15 @@ use ringbuf::{HeapCons, HeapProd, HeapRb};
 
 use crate::media_clock::MediaClock;
 
+fn get_device_key(device: &Device) -> String {
+    if let Ok(id) = device.id() {
+        return id.to_string();
+    }
+    device
+        .description()
+        .map(|d| d.name().to_string())
+        .unwrap_or_default()
+}
 
 fn device_priority(device: &Device) -> u8 {
     let Ok(desc) = device.description() else {
@@ -32,12 +41,30 @@ fn device_priority(device: &Device) -> u8 {
     }
 }
 
-fn best_priority() -> u8 {
-    let Ok(devices) = cpal::default_host().output_devices() else {
-        return 10;
-    };
-    devices.map(|d| device_priority(&d)).min().unwrap_or(10)
+
+// It is necessary because of: https://github.com/RustAudio/cpal/issues/1402
+fn pick_best_output_device() -> Option<(Device, u8, String)> {
+    let host = cpal::default_host();
+
+    if let Some(def) = host.default_output_device() {
+        let prio = device_priority(&def);
+        if prio < 20 && def.default_output_config().is_ok() {
+            let key = get_device_key(&def);
+            return Some((def, prio, key));
+        }
+    }
+
+    let devices = host.output_devices().ok()?;
+    devices
+        .filter(|d| d.default_output_config().is_ok())
+        .map(|d| {
+            let prio = device_priority(&d);
+            let key = get_device_key(&d);
+            (d, prio, key)
+        })
+        .min_by_key(|(_, prio, _)| *prio)
 }
+
 
 fn i32_to_volume(v: i32) -> f32 {
     ((v.clamp(0, 100) as f32) / 100.0).powi(2)
@@ -204,15 +231,17 @@ fn run_cpal_manager(
     format: AudioFormat,
 ) {
     let mut stream: Option<Stream> = None;
-    let mut current_priority: u8 = 10;
+    let mut current_name = String::default();
 
-    if let Some((s, sr, ch, prio)) = try_open_stream(&consumer, &clock, &volume, &needs_reconnect) {
+    if let Some((s, sr, ch, name)) = try_open_stream(&consumer, &clock, &volume, &needs_reconnect) {
         stream = Some(s);
-        current_priority = prio;
+        println!("Work!");
+        current_name = name;
         if let Some(tx) = init_tx.take() {
             let _ = tx.send((sr, ch));
         }
     } else {
+        println!("Fail!");
         needs_reconnect.store(true, Ordering::Relaxed);
         if let Some(tx) = init_tx.take() {
             let _ = tx.send((48_000, 2));
@@ -220,7 +249,7 @@ fn run_cpal_manager(
     }
 
     loop {
-        let should_reconnect = match cmd_rx.recv_timeout(Duration::from_millis(800)) {
+        let should_reconnect = match cmd_rx.recv_timeout(Duration::from_millis(2000)) {
             Ok(AudioThreadCmd::Reconnect) => true,
             Ok(AudioThreadCmd::Shutdown) |
                 Err(RecvTimeoutError::Disconnected) => {
@@ -228,29 +257,26 @@ fn run_cpal_manager(
                 break;
             }
             Err(RecvTimeoutError::Timeout) => {
-                best_priority() < current_priority &&
-                    current_priority > 0 
+                pick_best_output_device()
+                    .is_some_and(|(_, _, name)| name != current_name)
             }
         };
         
-        // It is necessary because of: https://github.com/RustAudio/cpal/issues/1402
         if should_reconnect {
             stream.take();
-            current_priority = 10;
-
             if let Ok(mut cons) = consumer.lock() {
                 cons.clear();
             }
 
             thread::sleep(Duration::from_millis(300));
-            if let Some((new_stream, new_sr, new_ch, new_prio)) =
+            if let Some((new_stream, new_sr, new_ch, name)) =
                 try_open_stream(&consumer, &clock, &volume, &needs_reconnect)
             {
+                current_name = name;
                 format.update(new_sr as usize, new_ch as usize);
                 clock.reanchor_audio_on_reconnect(new_sr, new_ch);
                 needs_reconnect.store(false, Ordering::Relaxed);
                 stream = Some(new_stream);
-                current_priority = new_prio;
             }
         }
     }
@@ -262,44 +288,23 @@ fn try_open_stream(
     clock: &MediaClock,
     volume: &Arc<AtomicU32>,
     needs_reconnect: &Arc<AtomicBool>,
-) -> Option<(Stream, u32, u32, u8)> {
-    let host = cpal::default_host();
+) -> Option<(Stream, u32, u32, String)> {
+    let (device, _prio, name) = pick_best_output_device()?;
+    let supported_config = device.default_output_config().ok()?;
+    let sr = supported_config.sample_rate();
+    let ch = supported_config.channels() as u32;
 
-    // It is necessary because of: https://github.com/RustAudio/cpal/issues/1402
-    let mut candidates = Vec::new();
+    let stream = create_stream_for_device(
+        &device,
+        Arc::clone(consumer),
+        clock.clone(),
+        Arc::clone(volume),
+        Arc::clone(needs_reconnect),
+    )?;
 
-    if let Some(def) = host.default_output_device() {
-        candidates.push(def);
-    }
+    stream.play().ok()?;
 
-    if let Ok(devices) = host.output_devices() {
-        let mut dev_list: Vec<Device> = devices.collect();
-        dev_list.sort_by_key(device_priority);
-        candidates.extend(dev_list);
-    }
-
-    for device in candidates {
-        let Ok(supported_config) = device.default_output_config() else {
-            continue;
-        };
-
-        let sr = supported_config.sample_rate();
-        let ch = supported_config.channels() as u32;
-
-        if let Some(stream) = create_stream_for_device(
-            &device,
-            Arc::clone(consumer),
-            clock.clone(),
-            Arc::clone(volume),
-            Arc::clone(needs_reconnect),
-        )
-            && stream.play().is_ok() {
-                let priority = device_priority(&device);
-                return Some((stream, sr, ch, priority));
-            }
-    }
-
-    None
+    return Some((stream, sr, ch, name));
 }
 
 fn create_stream_for_device(
@@ -375,8 +380,13 @@ fn build_f32_stream(
             }
         },
         move |err| {
-            eprintln!("Audio error: {}", err);
-            needs_reconnect.store(true, Ordering::Relaxed);
+            match err.kind() {
+                ErrorKind::DeviceNotAvailable 
+                | ErrorKind::StreamInvalidated => {
+                    needs_reconnect.store(true, Ordering::Relaxed);
+                }
+                _ => {eprintln!("Audio Error {:?}", err);}
+            }
         },
         None,
     )
@@ -427,9 +437,16 @@ where
             }
         },
         move |err| {
-            eprintln!("Audio error: {}", err);
-            needs_reconnect.store(true, Ordering::Relaxed);
+            match err.kind() {
+                ErrorKind::DeviceNotAvailable 
+                | ErrorKind::StreamInvalidated => {
+                    needs_reconnect.store(true, Ordering::Relaxed);
+                }
+                _ => {eprintln!("Audio Error {:?}", err);}
+            }
         },
         None,
     )
 }
+
+

@@ -457,6 +457,7 @@ impl AppController {
             FilesLayout::List => {
                 state.set_layout(FilesLayout::List);
                 state.set_scroll_to_row(self.files.active_row().unwrap_or(0) as i32);
+                self.playback.stop();
             },
             FilesLayout::Single => {
                 state.set_layout(FilesLayout::Single);

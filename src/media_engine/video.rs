@@ -42,6 +42,7 @@ pub fn run_video_worker(
             ctx.set_threading(ffmpeg::threading::Config {
                 kind: ffmpeg::threading::Type::Frame,
                 count: 0,
+                ..Default::default()
             });
             let Ok(dec) = ctx.decoder().video() else {continue};
             let (w, h) = if f {fit_size(dec.width(), dec.height(), req_w, req_h)} else {(req_w, req_h)};
