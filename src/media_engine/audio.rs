@@ -17,6 +17,7 @@ pub enum AudioMsg {
     Packet(ffmpeg::Packet, u64),
     SetSampleRate(u32),
     Flush,
+    Drain(u64),
 }
 
 
@@ -163,6 +164,50 @@ pub fn run_audio_worker(
                         }
                     }
                 }
+            },
+            AudioMsg::Drain(genc) => {
+                if genc != clock.current_generation() {
+                    continue;
+                }
+                let Some((dec, swr_opt, tb, out_rate, synthetic_pts_us)) = &mut state else {
+                    continue;
+                };
+
+                let _ = dec.send_eof();
+                while dec.receive_frame(&mut raw).is_ok() {
+                    if genc != clock.current_generation() {
+                        break;
+                    }
+                    let Some(swr) = swr_opt.as_mut() else { break };
+
+                    let pts_us = raw.pts().or_else(|| raw.timestamp())
+                        .map(|p| pts_to_us(p, *tb))
+                        .unwrap_or(*synthetic_pts_us);
+
+                    let mut resampled = frame::Audio::empty();
+                    if swr.run(&raw, &mut resampled).is_ok() {
+                        push_samples(
+                            &mut bars_samples, &bars_tx, &mut prod, &clock,
+                            &resampled, *out_rate, pts_us, genc, id,
+                        );
+                    }
+                }
+
+                if let Some(swr) = swr_opt.as_mut() {
+                    let mut resampled = frame::Audio::empty();
+                    while let Ok(more) = swr.flush(&mut resampled) {
+                        if resampled.samples() == 0 {
+                            break;
+                        }
+                        push_samples(
+                            &mut bars_samples, &bars_tx, &mut prod, &clock,
+                            &resampled, *out_rate, *synthetic_pts_us, genc, id,
+                        );
+                        if more.is_none() {
+                            break;
+                        }
+                    }
+                }
             }
         }
     }
@@ -180,6 +225,10 @@ fn push_samples(
     genc: u64,
     id: i32,
 ) {
+    while !clock.is_flushed(genc) {
+        if genc != clock.current_generation() {return;}
+        thread::sleep(Duration::from_millis(1));
+    }
     let count = resampled.samples();
     if count == 0 || genc != clock.current_generation() {
         return;

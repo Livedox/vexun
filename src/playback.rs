@@ -118,7 +118,7 @@ impl PlaybackSession {
             self.player.seek_to_current();
             return;
         }
-        self.stop();
+        // self.stop(true);
         self.active_media_id.set(id);
 
         let state = ui.global::<PlayerState>();
@@ -153,9 +153,9 @@ impl PlaybackSession {
         }
     }
 
-    pub fn stop(&self) {
+    pub fn stop(&self, flush_audio: bool) {
         self.active_media_id.set(-1);
-        self.player.send(PlayerCommand::Close);
+        self.player.send(PlayerCommand::Close {flush_audio});
         self.spectrum_queue.borrow_mut().clear();
         self.subtitles_queue.borrow_mut().clear();
         self.subtitles_model.clear();

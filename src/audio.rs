@@ -249,7 +249,6 @@ fn run_cpal_manager(
             Ok(AudioThreadCmd::Shutdown) |
                 Err(RecvTimeoutError::Disconnected) => {
                 stream.take();
-                println!("Disk");
                 break;
             }
             Err(RecvTimeoutError::Timeout) => {
@@ -344,6 +343,8 @@ fn build_f32_stream(
     v: Arc<AtomicU32>,
     needs_reconnect: Arc<AtomicBool>,
 ) -> Result<Stream, cpal::Error> {
+    let mut last_gen = u64::MAX;
+
     device.build_output_stream(
         config,
         move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
@@ -352,8 +353,10 @@ fn build_f32_stream(
                 return;
             };
 
-            if clock.take_flush_audio() {
+            let cur_gen = clock.current_generation();
+            if !clock.is_flushed(cur_gen) {
                 cons.clear();
+                clock.ack_flush(cur_gen);
             }
 
             if clock.is_paused() {
@@ -401,7 +404,6 @@ where
     f32: FromSample<T>,
 {
     let mut temp_buf = vec![0.0f32; 8192];
-
     device.build_output_stream(
         config,
         move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
@@ -409,9 +411,13 @@ where
                 data.fill(T::EQUILIBRIUM);
                 return;
             };
-            if clock.take_flush_audio() {
+
+            let cur_gen = clock.current_generation();
+            if !clock.is_flushed(cur_gen) {
                 cons.clear();
+                clock.ack_flush(cur_gen);
             }
+
             if clock.is_paused() {
                 data.fill(T::EQUILIBRIUM);
                 return;

@@ -12,6 +12,10 @@ global TimeUtils {
         return n < 10 ? "0" + n : "" + n;
     }
 
+    pure public function pad3(n: int) -> string {
+        return n < 10 ? "00" + n : (n < 100 ? "0" + n : "" + n);
+    }
+
     pure function format-hms(total-sec: int) -> string {
         return pad2(Math.floor(total-sec / 3600)) + ":"
             + pad2(Math.floor(Math.mod(total-sec, 3600) / 60)) + ":"
@@ -20,6 +24,10 @@ global TimeUtils {
 
     pure public function format-time(ms: int) -> string {
         return ms < 0 ? "00:00:00" : format-hms(Math.floor(ms / 1000));
+    }
+
+    pure public function format-ms(ms: int) -> string {
+        return ms < 0 ? "000" : pad3(Math.mod(ms, 1000));
     }
 }
 
@@ -135,6 +143,37 @@ component TrackMenu inherits Rectangle {
     }
 }
 
+export component TimeText inherits HorizontalLayout {
+    in property <int> time-ms: 0;
+    in property <color> text-color: Colors.on-surface-variant;
+    in property <length> font-size: 16px;
+    in property <bool> show-ms: true;
+
+    alignment: start;
+    horizontal-stretch: 0;
+
+    main-text := Text {
+        text: TimeUtils.format-time(root.time-ms);
+        color: root.text-color;
+        font-size: root.font-size;
+        font-family: "monospace";
+        vertical-alignment: center;
+    }
+
+    if root.show-ms : Rectangle {
+        width: ms-text.preferred-width;
+        height: main-text.preferred-height;
+
+        ms-text := Text {
+            text: "." + TimeUtils.format-ms(root.time-ms);
+            color: root.text-color.with-alpha(0.75);
+            font-size: root.font-size * 0.75;
+            font-family: "monospace";
+            y: parent.height - self.height + (root.font-size - self.font-size) * 0.35;
+        }
+    }
+}
+
 export component PlayerControls inherits Rectangle {
     in property <int> position-ms: 0;
     in property <int> duration-ms: 0;
@@ -173,12 +212,8 @@ export component PlayerControls inherits Rectangle {
         HorizontalLayout {
             spacing: 10px;
 
-            Text {
-                text: TimeUtils.format-time(root.position-ms);
-                color: Colors.on-surface-variant;
-                font-size: 16px;
-                font-family: "monospace";
-                vertical-alignment: center;
+            TimeText {
+                time-ms: position-ms;
             }
 
             Timeline {
@@ -190,12 +225,8 @@ export component PlayerControls inherits Rectangle {
                 seek(ms) => { root.seek(ms); }
             }
 
-            Text {
-                text: TimeUtils.format-time(root.duration-ms);
-                color: Colors.on-surface-variant;
-                font-size: 16px;
-                font-family: "monospace";
-                vertical-alignment: center;
+            TimeText {
+                time-ms: duration-ms;
             }
         }
 

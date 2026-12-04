@@ -18,7 +18,7 @@ pub struct MediaClock {
     generation: Arc<AtomicU64>,
     seek_target_us: Arc<AtomicI64>,
     paused: Arc<AtomicBool>,
-    flush_audio: Arc<AtomicBool>,
+    flushed_gen: Arc<AtomicU64>,
     sample_rate: Arc<AtomicU32>,
     channels: Arc<AtomicU32>,
     need_preview_frame: Arc<AtomicBool>,
@@ -30,7 +30,6 @@ impl MediaClock {
             has_audio: Arc::new(AtomicBool::new(true)),
             base_pts_us: Arc::new(AtomicI64::new(-1)),
             samples_played: Arc::new(AtomicU64::new(0)),
-            flush_audio: Arc::new(AtomicBool::new(false)),
             sample_rate: Arc::new(AtomicU32::new(sample_rate)),
             channels: Arc::new(AtomicU32::new(channels)),
             wall: Arc::new(Mutex::new(WallClockState {
@@ -43,6 +42,7 @@ impl MediaClock {
             seek_target_us: Arc::new(AtomicI64::new(0)),
             paused: Arc::new(AtomicBool::new(false)),
             need_preview_frame: Arc::new(AtomicBool::new(false)),
+            flushed_gen: Arc::new(AtomicU64::new(0)),
         }
     }
 
@@ -65,23 +65,20 @@ impl MediaClock {
 
         self.sample_rate.store(new_sample_rate, Ordering::SeqCst);
         self.channels.store(new_channels, Ordering::SeqCst);
-        self.flush_audio.store(true, Ordering::SeqCst);
     }
 
-    pub fn reset(&self, has_audio: bool) {
+    pub fn reset(&self, has_audio: bool, flush_audio: bool) {
         self.has_audio.store(has_audio, Ordering::SeqCst);
         self.paused.store(false, Ordering::SeqCst);
-        self.start_seek(0);
+        self.start_seek(0, flush_audio);
     }
 
-    pub fn start_seek(&self, target_us: i64) {
+    pub fn start_seek(&self, target_us: i64, flush_audio: bool) {
         self.generation.fetch_add(1, Ordering::SeqCst);
         self.base_pts_us.store(-1, Ordering::SeqCst);
         self.samples_played.store(0, Ordering::SeqCst);
         self.seek_target_us.store(target_us, Ordering::SeqCst);
-        self.flush_audio.store(true, Ordering::SeqCst);
         self.need_preview_frame.store(true, Ordering::SeqCst);
-
         let mut w = self.wall.lock().unwrap();
         w.anchor_instant = Instant::now();
         w.anchor_pts_us = target_us;
@@ -114,10 +111,6 @@ impl MediaClock {
             w.anchor_instant = Instant::now();
             w.anchor_pts_us = w.paused_at_us;
         }
-    }
-
-    pub fn take_flush_audio(&self) -> bool {
-        self.flush_audio.swap(false, Ordering::SeqCst)
     }
 
     #[inline]
@@ -192,6 +185,16 @@ impl MediaClock {
         self.samples_played.store(0, Ordering::SeqCst);
         self.sample_rate.store(new_sr, Ordering::SeqCst);
         self.channels.store(new_ch, Ordering::SeqCst);
-        self.flush_audio.store(true, Ordering::SeqCst);
     }
+
+    #[inline]
+    pub fn ack_flush(&self, genc: u64) {
+        self.flushed_gen.store(genc, Ordering::Release);
+    }
+
+    #[inline]
+    pub fn is_flushed(&self, genc: u64) -> bool {
+        self.flushed_gen.load(Ordering::Acquire) == genc
+    }
+
 }
