@@ -71,7 +71,7 @@ pub enum PlayerCommand {
     SetSampleRate(u32),
     WakeUp,
     Shutdown,
-    Close {flush_audio: bool},
+    Close,
 }
 
 pub enum PlayerEvent {
@@ -102,7 +102,7 @@ impl MediaPlayerHandler {
 
     pub fn seek(&self, target_us: i64) {
         let target = target_us.max(0);
-        self.clock.start_seek(target, true);
+        self.clock.start_seek(target);
         let _ = self.cmd_tx.send(PlayerCommand::Seek(target_us.max(0)));
     }
 
@@ -309,7 +309,7 @@ impl Demuxer {
     }
 
     fn seek(&mut self, target_us: i64) {
-        self.clock.start_seek(target_us, true);
+        self.clock.start_seek(target_us);
         self.eof = false;
         if let Some(ictx) = &mut self.ictx {
             let min_ts = (target_us - 10_000_000).max(0);
@@ -370,7 +370,7 @@ impl Demuxer {
                 let _ = self.v_tx.send(VideoMsg::Resize(w, h, b));
             }
             PlayerCommand::WakeUp => {},
-            PlayerCommand::Close {flush_audio} => {
+            PlayerCommand::Close => {
                 self.ictx = None;
                 self.active_v = None;
                 self.active_a = None;
@@ -381,7 +381,7 @@ impl Demuxer {
                 let _ = self.a_tx.send(AudioMsg::Flush);
                 
                 self.clock.set_paused(true);
-                self.clock.reset(false, flush_audio);
+                self.clock.reset(false);
             }
             PlayerCommand::Shutdown => return false,
         }
@@ -468,7 +468,7 @@ impl Demuxer {
             has_audio: first_a.is_some(),
             tracks,
         };
-        self.clock.reset(meta.has_audio, true);
+        self.clock.reset(meta.has_audio);
         self.ictx = Some(ictx);
         self.eof = false;
         self.active_v = if self.audio_only { None } else { first_v };

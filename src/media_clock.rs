@@ -67,13 +67,13 @@ impl MediaClock {
         self.channels.store(new_channels, Ordering::SeqCst);
     }
 
-    pub fn reset(&self, has_audio: bool, flush_audio: bool) {
+    pub fn reset(&self, has_audio: bool) {
         self.has_audio.store(has_audio, Ordering::SeqCst);
         self.paused.store(false, Ordering::SeqCst);
-        self.start_seek(0, flush_audio);
+        self.start_seek(0);
     }
 
-    pub fn start_seek(&self, target_us: i64, flush_audio: bool) {
+    pub fn start_seek(&self, target_us: i64) {
         self.generation.fetch_add(1, Ordering::SeqCst);
         self.base_pts_us.store(-1, Ordering::SeqCst);
         self.samples_played.store(0, Ordering::SeqCst);

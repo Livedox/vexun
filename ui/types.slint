@@ -1,3 +1,9 @@
+export enum ThemeMode {
+    System,
+    Light,
+    Dark,
+}
+
 export enum SortMode {
     None,
     NameAsc,
@@ -59,8 +65,8 @@ export enum FilesLayout {
     Single,
 }
 
-export struct LangOption {
-    code: string,
+export struct SelectOption {
+    value: string,
     label: string,
 }
 
@@ -80,4 +86,11 @@ export struct FileData {
     icon: image,
     has_audio_preview: bool,
     audio_bars: [float],
+}
+
+export enum ThemeColor {
+    Wallpaper,
+    Peach, 
+    Mint,
+    Hydrangea,
 }

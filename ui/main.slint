@@ -1,14 +1,12 @@
 import { Button, VerticalBox, HorizontalBox, Slider, ScrollView, ListView } from "std-widgets.slint";
 import { Colors } from "colors.slint";
-import { AppState, SettingsState, PlayerState, } from "state.slint";
-import { FileDisplay } from "file.slint";
+import { AppState, SettingsState, PlayerState, FileApi } from "state.slint";
 import { MainScreen } from "main-screen.slint";
 import { Settings } from "settings.slint";
-import { ThemeMode } from "./setting/theme-mod.slint";
-import { ThemeColor } from "./setting/color-swatch.slint";
-import { FileApi } from "./main-screen/file-drop.slint";
-import { Files } from "files.slint";
+import { FilesScreen } from "files-screen.slint";
 import { Palette } from "std-widgets.slint";
+import { Toast } from "toast.slint";
+
 
 import {
     SortMode,
@@ -21,9 +19,10 @@ import {
     AppScreen,
     FileData,
     FileType,
-    LangOption,
+    SelectOption,
+    ThemeMode,
+    ThemeColor
 } from "types.slint";
-import { Toast } from "toast.slint";
 
 export {
     SettingsState,
@@ -35,7 +34,7 @@ export {
     ThemeMode,
     ThemeColor,
     FileApi,
-    LangOption,
+    SelectOption,
     SortMode,
     FilterMode,
     TrackInfo,
@@ -117,7 +116,7 @@ export component MainWindow inherits Window {
 
     if AppState.screen == AppScreen.Main : MainScreen {}
     if AppState.screen == AppScreen.Settings : Settings {}
-    if AppState.screen == AppScreen.Files : Files {
+    if AppState.screen == AppScreen.Files : FilesScreen {
         files: root.files;
         is-fullscreen: root.is-fullscreen;
         toggle-fullscreen => {root.is-fullscreen = !root.is-fullscreen}

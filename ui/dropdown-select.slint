@@ -1,13 +1,13 @@
 import { ListView } from "std-widgets.slint";
 import { Colors } from "colors.slint";
-import { SettingsState } from "state.slint";
-import { LangOption } from "types.slint";
+import { SelectOption } from "types.slint";
 
-export component LanguageSelector inherits Rectangle {
-    property <[LangOption]> options: SettingsState.supported_langs;
-    property <string> selected-code: SettingsState.active-lang-code;
-    property <string> selected-label: SettingsState.active-lang-label;
-    callback language-changed(string);
+export component DropdownSelect inherits Rectangle {
+    in property <[SelectOption]> options;
+    in property <string> selected-value;
+    in property <string> selected-label;
+
+    callback selected(string);
 
     width: 200px;
     height: 40px;
@@ -20,6 +20,7 @@ export component LanguageSelector inherits Rectangle {
         border-radius: parent.border-radius;
         background: touch.pressed ? Colors.on-surface.with-alpha(0.12) :
                     touch.has-hover ? Colors.on-surface.with-alpha(0.08) : transparent;
+        animate background { duration: 120ms; easing: ease-out; }
     }
 
     HorizontalLayout {
@@ -37,19 +38,20 @@ export component LanguageSelector inherits Rectangle {
             overflow: elide;
         }
 
-        Text {
-            text: "⬇";
-            color: Colors.on-surface-variant;
-            font-size: 14px;
-            vertical-alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Image {
+                source: @image-url("../assets/arrow-down.svg");
+                colorize: Colors.on-surface-variant;
+                width: 14px;
+                height: 14px;
+            }
         }
     }
 
     touch := TouchArea {
         mouse-cursor: pointer;
-        clicked => {
-            popup.show();
-        }
+        clicked => { popup.show(); }
     }
 
     popup := PopupWindow {
@@ -60,14 +62,14 @@ export component LanguageSelector inherits Rectangle {
 
         Rectangle {
             background: Colors.surface-container;
-            border-radius: 12px;
+            border-radius: 8px;
             border-width: 1px;
             border-color: Colors.outline-variant;
             clip: true;
 
             ListView {
                 for option in root.options : Rectangle {
-                    property <bool> is-selected: option.code == root.selected-code;
+                    property <bool> is-selected: option.value == root.selected-value;
                     height: 40px;
                     background: is-selected ? Colors.secondary-container : (
                         item-touch.pressed ? Colors.on-surface.with-alpha(0.12) :
@@ -86,23 +88,24 @@ export component LanguageSelector inherits Rectangle {
                             font-weight: is-selected ? 600 : 400;
                             vertical-alignment: center;
                             horizontal-stretch: 1;
+                            overflow: elide;
                         }
 
-                        if is-selected : Text {
-                            text: "✓";
-                            color: Colors.on-secondary-container;
-                            font-size: 14px;
-                            font-weight: 600;
-                            vertical-alignment: center;
+                        if is-selected : VerticalLayout {
+                            alignment: center;
+                            Image {
+                                source: @image-url("../assets/check.svg");
+                                colorize: Colors.on-secondary-container;
+                                width: 14px;
+                                height: 14px;
+                            }
                         }
                     }
 
                     item-touch := TouchArea {
                         mouse-cursor: pointer;
                         clicked => {
-                            root.selected-code = option.code;
-                            root.selected-label = option.label;
-                            SettingsState.set_lang(option.code);
+                            root.selected(option.value);
                             popup.close();
                         }
                     }

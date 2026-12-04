@@ -1,0 +1,45 @@
+import { Colors } from "../colors.slint";
+import { ThemeMode } from "../types.slint";
+
+export component ThemeModeSelector inherits Rectangle {
+    in property <ThemeMode> current-mode: ThemeMode.System;
+    callback mode-selected(ThemeMode);
+
+    height: 38px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Colors.outline;
+    clip: true;
+
+    HorizontalLayout {
+        for item in [
+            { mode: ThemeMode.Light,  label: @tr("Light") },
+            { mode: ThemeMode.Dark,   label: @tr("Dark") },
+            { mode: ThemeMode.System, label: @tr("System") },
+        ] : Rectangle {
+            property <bool> is-active: item.mode == root.current-mode;
+            background: is-active ? Colors.secondary-container : (
+                touch.has-hover ? Colors.on-surface.with-alpha(0.08) : transparent
+            );
+
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                alignment: center;
+
+                Text {
+                    text: item.label;
+                    color: is-active ? Colors.on-secondary-container : Colors.on-surface;
+                    font-size: 13px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
+            }
+
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.mode-selected(item.mode); }
+            }
+        }
+    }
+}

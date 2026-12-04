@@ -31,30 +31,3 @@ export component ImageButton inherits Rectangle {
     }
 }
 
-
-export component IconButton inherits Rectangle {
-    in property <string> icon: "";
-    in property <color> fg: Colors.on-surface;
-    in property <length> icon-size: 20px;
-    in-out property <bool> is-enabled: true;
-    callback clicked();
-
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    background: touch.has-hover && root.is-enabled ? Colors.surface-container-high : transparent;
-    opacity: root.is-enabled ? 1.0 : 0.4;
-
-    touch := TouchArea {
-        enabled: root.is-enabled;
-        clicked => { if (root.is-enabled) { root.clicked(); } }
-    }
-
-    Text {
-        text: root.icon;
-        color: root.fg;
-        font-size: root.icon-size;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-}

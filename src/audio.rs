@@ -343,8 +343,6 @@ fn build_f32_stream(
     v: Arc<AtomicU32>,
     needs_reconnect: Arc<AtomicBool>,
 ) -> Result<Stream, cpal::Error> {
-    let mut last_gen = u64::MAX;
-
     device.build_output_stream(
         config,
         move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {

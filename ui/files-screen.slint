@@ -1,0 +1,474 @@
+import { ListView, Button, LineEdit } from "std-widgets.slint";
+import { FileListItem } from "file-list-item.slint";
+import { Colors } from "colors.slint";
+import { AppState } from "state.slint";
+import { SingleFileView } from "single-file-view.slint";
+import { ImageButton } from "image-button.slint";
+import {
+    SortMode,
+    FilterMode,
+    FilesLayout,
+    AppScreen,
+    FileData,
+} from "types.slint";
+import { LinkText } from "link-text.slint";
+
+
+export component Search inherits Rectangle {
+    in property <color> bg-color: Colors.surface;
+    in property <color> bdr-color: Colors.outline-variant;
+    in property <color> text-color: Colors.on-surface;
+    in property <color> placeholder-color: Colors.on-surface-variant;
+    in property <length> bdr-radius: 4px;
+
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder-text;
+    in property <length> font-size: 14px;
+    in property <bool> enabled: true;
+    in property <TextHorizontalAlignment> horizontal-alignment: left;
+
+    callback edited(string);
+    callback accepted(string);
+
+    background: bg-color;
+    border-color: bdr-color;
+    border-width: 1px;
+    border-radius: root.bdr-radius;
+    min-height: font-size * 2.5;
+
+    input := TextInput {
+        x: 8px;
+        y: 0;
+        width: parent.width - 16px;
+        height: parent.height;
+        font-size: root.font-size;
+        color: root.text-color;
+        horizontal-alignment: root.horizontal-alignment;
+        enabled: root.enabled;
+        vertical-alignment: center;
+
+        edited => {
+            root.edited(self.text);
+        }
+
+        accepted => {
+            root.accepted(self.text);
+        }
+    }
+
+    if input.text == "" && root.placeholder-text != "": Text {
+        x: 8px;
+        y: 0;
+        width: parent.width - 16px;
+        height: parent.height;
+        text: root.placeholder-text;
+        font-size: root.font-size;
+        color: placeholder-color;
+        vertical-alignment: center;
+        horizontal-alignment: root.horizontal-alignment;
+    }
+
+    forward-focus: input;
+}
+
+
+
+export component FileList inherits Rectangle {
+    in property <[FileData]> files;
+    property <int> scroll: AppState.scroll-to-row;
+
+    init => {
+        if (root.scroll >= 0 && root.scroll < root.files.length) {
+            list.ensure-row-visible(root.scroll, ScrollBehavior.instant);
+            AppState.scroll-to-row = -1;
+        }
+    }
+
+    changed scroll => {
+        if (scroll >= 0 && scroll < root.files.length) {
+            list.ensure-row-visible(scroll, ScrollBehavior.instant);
+            AppState.scroll-to-row = -1;
+        }
+    }
+
+    list := ListView {
+        vertical-stretch: 1;
+        for file[index] in root.files: Rectangle {
+            height: AppState.preview-height + 10px;
+
+            FileListItem {
+                file: file;
+                file-idx: index;
+            }
+        }
+    }
+}
+
+
+component Navigation {
+    in property <int> length;
+    VerticalLayout {
+        alignment: center;
+        height: 100%;
+        HorizontalLayout {
+            alignment: end;
+            spacing: 5px;
+
+            LinkText { text: "-100"; clicked => { AppState.shift-file(-100) }}
+            LinkText { text: "-10";  clicked => { AppState.shift-file(-10) }}
+            LinkText { text: "-1";   clicked => { AppState.shift-file(-1) }}
+            Text {
+                text: (AppState.active-file-row + 1) + "/" + length;
+                color: Colors.tertiary;
+                font-size: 19px;
+                line-height-factor: 0.825;
+            }
+            LinkText {text: "+1";   clicked => { AppState.shift-file(1) }}
+            LinkText {text: "+10";  clicked => { AppState.shift-file(10) }}
+            LinkText {text: "+100"; clicked => { AppState.shift-file(100) }}
+        }
+    }
+}
+
+component ActionButtons {
+    callback copy-to-last-folder();
+    callback copy-to-folder();
+    callback toggle-fullscreen();
+    callback toggle-image-fit();
+    callback toggle-image-rendering();
+    callback toggle-filter-open();
+
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            spacing: 5px;
+            ImageButton {
+                icon: @image-url("../assets/copy-fast.svg");
+                visible: AppState.layout == FilesLayout.Single;
+                width: 26px;
+                height: 26px;
+                colorize: Colors.secondary;
+                clicked => {copy-to-last-folder()}
+            }
+
+            ImageButton {
+                icon: @image-url("../assets/copy.svg");
+                visible: AppState.layout == FilesLayout.Single;
+                width: 26px;
+                height: 26px;
+                colorize: Colors.secondary;
+                clicked => {copy-to-folder()}
+            }
+
+            ImageButton {
+                icon: @image-url("../assets/image-rendering.svg");
+                colorize: Colors.secondary;
+                clicked => {toggle-image-rendering()}
+            }
+
+            ImageButton {
+                icon: @image-url("../assets/image-fit.svg");
+                colorize: Colors.secondary;
+                clicked => {toggle-image-fit()}
+            }
+
+            ImageButton {
+                icon: @image-url("../assets/fullscreen.svg");
+                colorize: Colors.secondary;
+                clicked => { toggle-fullscreen() }
+            }
+
+            ImageButton {
+                icon: @image-url("../assets/filter.svg");
+                colorize: Colors.secondary;
+                clicked => {toggle-filter-open()}
+            }
+        }
+    }
+}
+
+
+component FilterArea inherits Rectangle {
+    in property <bool> is-visible: false;
+    out property <bool> has-hover: filter-hover.has-hover;
+    background: Colors.surface-container-low;
+    width: 245px;
+    height: right-panel.preferred-height;
+    visible: is-visible;
+
+    filter-hover := TouchArea {}
+
+    right-panel := Rectangle {
+        border-bottom-left-radius: 8px;
+        animate opacity {
+            duration: 200ms;
+            easing: ease-in-out;
+        }
+
+        right-layout := VerticalLayout {
+            padding: 8px;
+            spacing: 6px;
+
+            HorizontalLayout {
+                spacing: 20px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    ImageButton {
+                        icon: @image-url("../assets/no-sort.svg");
+                        width: 26px;
+                        height: 26px;
+                        colorize: AppState.sort-mode == SortMode.None ? Colors.secondary : Colors.secondary-container;
+                        clicked => { AppState.set_sort_mode(SortMode.None) }
+                    }
+
+                    ImageButton {
+                        icon: @image-url("../assets/name-asc.svg");
+                        width: 26px;
+                        height: 26px;
+                        colorize: AppState.sort-mode == SortMode.NameAsc ? Colors.secondary : Colors.secondary-container;
+                        clicked => { AppState.set_sort_mode(SortMode.NameAsc) }
+                    }
+
+                    ImageButton {
+                        icon: @image-url("../assets/name-desc.svg");
+                        width: 26px;
+                        height: 26px;
+                        colorize: AppState.sort-mode == SortMode.NameDesc ? Colors.secondary : Colors.secondary-container;
+                        clicked => { AppState.set_sort_mode(SortMode.NameDesc) }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 8px;
+
+                    Rectangle {
+                        horizontal-stretch: 0;
+
+                        HorizontalLayout {
+                            ImageButton {
+                                icon: @image-url("../assets/image-preview.svg");
+                                width: 26px;
+                                height: 26px;
+                                colorize: AppState.filter-mode.image ? Colors.secondary : Colors.secondary-container;
+                                clicked => {
+                                    AppState.filter-mode.image = !AppState.filter-mode.image;
+                                    AppState.set_filter_mode(AppState.filter-mode);
+                                }
+                            }
+
+                            ImageButton {
+                                icon: @image-url("../assets/animated.svg");
+                                width: 26px;
+                                height: 26px;
+                                colorize: AppState.filter-mode.animated-image ? Colors.secondary : Colors.secondary-container;
+                                clicked => {
+                                    AppState.filter-mode.animated-image = !AppState.filter-mode.animated-image;
+                                    AppState.set_filter_mode(AppState.filter-mode);
+                                }
+                            }
+                        }
+                    }
+
+                    ImageButton {
+                        icon: @image-url("../assets/audio-preview.svg");
+                        width: 26px;
+                        height: 26px;
+                        colorize: AppState.filter-mode.audio ? Colors.secondary : Colors.secondary-container;
+                        clicked => {
+                            AppState.filter-mode.audio = !AppState.filter-mode.audio;
+                            AppState.set_filter_mode(AppState.filter-mode);
+                        }
+                    }
+
+                    ImageButton {
+                        icon: @image-url("../assets/video-preview.svg");
+                        width: 26px;
+                        height: 26px;
+                        colorize: AppState.filter-mode.video ? Colors.secondary : Colors.secondary-container;
+                        clicked => {
+                            AppState.filter-mode.video = !AppState.filter-mode.video;
+                            AppState.set_filter_mode(AppState.filter-mode);
+                        }
+                    }
+                }
+            }
+
+            Search {
+                placeholder-text: @tr("Search...");
+                width: 100%;
+                edited(text) => {
+                    AppState.set-search-query(text);
+                }
+            }
+        }
+    }
+}
+
+
+export component FilesScreen inherits Rectangle {
+    in property <[FileData]> files;
+    in property <bool> is-fullscreen: false;
+    property <bool> is-filter: false;
+    property <bool> top-recently-hovered: false;
+    property <int> id: AppState.active-file-row < root.files.length &&
+        AppState.active-file-row >= 0 ?
+        root.files[AppState.active-file-row].id : -1;
+    property <bool> top-bar-shown: !root.is-fullscreen
+        || top-area.has-hover
+        || filter-hover.has-hover
+        || root.top-recently-hovered
+        || root.is-filter;
+
+    property <ImageFit> image-fit: contain;
+    property <ImageRendering> image-rendering: smooth;
+
+    callback toggle-fullscreen();
+
+    Rectangle {
+        x: 0;
+        y: root.is-fullscreen ? 0px : hotbar.height;
+        width: 100%;
+        height: root.is-fullscreen ? parent.height : (parent.height - hotbar.height);
+        z: 0.0;
+
+        if AppState.layout == FilesLayout.List: FileList {
+            width: 100%;
+            height: 100%;
+            files: root.files;
+        }
+
+        if AppState.layout == FilesLayout.Single: SingleFileView {
+            width: 100%;
+            height: 100%;
+            file: root.files[AppState.active-file-row];
+            toggle-fullscreen => {toggle-fullscreen()};
+            image-fit: root.image-fit;
+            image-rendering: root.image-rendering;
+        }
+    }
+
+
+    top-area := TouchArea {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: root.is-fullscreen ? (hotbar.height + 16px) : hotbar.height;
+        z: 2.0;
+
+        top-hide-timer := Timer {
+            interval: 2000ms;
+            running: false;
+            triggered => {
+                self.running = false;
+                root.top-recently-hovered = false;
+            }
+        }
+
+        changed has-hover => {
+            if (self.has-hover) {
+                top-hide-timer.running = false;
+                root.top-recently-hovered = true;
+            } else {
+                top-hide-timer.running = true;
+            }
+        }
+
+        hotbar := Rectangle {
+            x: 0;
+            y: 0;
+            background: Colors.surface-container-low;
+            width: 100%;
+            height: 30px;
+
+            opacity: root.top-bar-shown ? 1.0 : 0.0;
+            animate opacity {
+                duration: 200ms;
+                easing: ease-in-out;
+            }
+
+            HorizontalLayout {
+                Rectangle {width: 10px;}
+
+                VerticalLayout {
+                    height: 100%;
+                    alignment: center;
+                    LinkText {
+                        text: @tr("Back");
+                        text-color: Colors.primary;
+                        font-size: 19px;
+                        text-y: -1px;
+                        line-height-factor: 0.65;
+
+                        clicked => {
+                            if AppState.layout == FilesLayout.List {
+                                AppState.set-screen(AppScreen.Main);
+                            }
+                            if AppState.layout == FilesLayout.Single {
+                                AppState.set-layout(FilesLayout.List);
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {width: 10px;}
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    Text {
+                        text: root.files[AppState.active-file-row].name;
+                        color: Colors.on-surface;
+                        line-height-factor: 0.7;
+                        font-size: 18px;
+                        overflow: elide;
+                    }
+    
+                    Text {
+                        text: AppState.scanning-path;
+                        color: Colors.on-surface;
+                        font-size: 8px;
+                        overflow: elide;
+                    }
+                }
+
+                Rectangle {width: 10px;}
+
+                if files.length > 0 : Navigation {
+                    length: files.length;
+                }
+
+                Rectangle {width: 20px;}
+
+                ActionButtons {
+                    copy-to-folder => {if id > 0 {AppState.copy-to-folder(id)}}
+                    copy-to-last-folder => {if id > 0 {AppState.copy-to-last-folder(id)}}
+                    toggle-fullscreen => {toggle-fullscreen()}
+                    toggle-image-rendering => {
+                        if image-rendering == smooth {
+                            image-rendering = pixelated;
+                        } else {
+                            image-rendering = smooth;
+                        }
+                    }
+                    toggle-image-fit => {
+                        if image-fit == contain {
+                            image-fit = preserve;
+                        } else {
+                            image-fit = contain;
+                        }
+                    }
+                    toggle-filter-open => {is-filter = !is-filter}
+                }
+            }
+        }
+
+        filter-hover := FilterArea {
+            x: root.width - self.width;
+            y: hotbar.height - 4px;
+            z: 3.0;
+            is-visible: is-filter;
+        }
+    }
+}

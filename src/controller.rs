@@ -14,7 +14,7 @@ use crate::file_model::FileModel;
 use crate::file_walker::{FILE_SEARCH_CURRENTLY, spawn_file_worker};
 use crate::playback::PlaybackSession;
 use crate::utils::get_wallpaper_theme_color;
-use crate::{AppScreen, AppState, Colors, FileType, FilesLayout, FilterMode, LangOption, MainWindow, Palette, PlayerState, SettingsState, SortMode, ThemeColor, ThemeMode};
+use crate::{AppScreen, AppState, Colors, FileType, FilesLayout, FilterMode, SelectOption, MainWindow, Palette, PlayerState, SettingsState, SortMode, ThemeColor, ThemeMode};
 
 
 #[inline]
@@ -137,10 +137,10 @@ impl AppController {
 
         let settings = ui.global::<SettingsState>();
 
-        let langs = SUPPORTED_LANGS.iter().map(|(code, lang)| {LangOption {
-            code: code.to_shared_string(),
+        let langs = SUPPORTED_LANGS.iter().map(|(code, lang)| {SelectOption {
+            value: code.to_shared_string(),
             label: lang.to_shared_string(),
-        }}).collect::<Vec<LangOption>>();
+        }}).collect::<Vec<SelectOption>>();
         let langs = ModelRc::from(Rc::new(VecModel::from(langs)));
         settings.set_supported_langs(langs);
 
@@ -188,7 +188,7 @@ impl AppController {
             AppScreen::Settings => state.set_screen(AppScreen::Settings),
             AppScreen::Files => state.set_screen(AppScreen::Files),
             AppScreen::Main => {
-                self.playback.stop(true);
+                self.playback.stop();
                 self.browse_cancel.borrow().store(true, Ordering::Relaxed);
                 self.files.clear();
                 state.set_active_file_row(0);
@@ -227,7 +227,7 @@ impl AppController {
     pub fn hover_preview_end(&self, id: i32) {
         if self.hovered_id.get() == id {
             self.hovered_id.set(-1);
-            self.playback.stop(true);
+            self.playback.stop();
         }
     }
 
@@ -378,13 +378,13 @@ impl AppController {
         self.files.set_sort(m);
         ui.global::<AppState>().set_sort_mode(m);
         self.hovered_id.set(-1);
-        self.playback.stop(true);
+        self.playback.stop();
     }
 
     pub fn set_search_query(&self, s: SharedString) {
         self.files.set_search_query(&s);
         self.hovered_id.set(-1);
-        self.playback.stop(true);
+        self.playback.stop();
     }
 
     pub fn set_filter_mode(&self, f: FilterMode) {
@@ -392,7 +392,7 @@ impl AppController {
         self.files.set_filter_mode(f.clone());
         ui.global::<AppState>().set_filter_mode(f);
         self.hovered_id.set(-1);
-        self.playback.stop(true);
+        self.playback.stop();
     }
     
 
@@ -459,7 +459,7 @@ impl AppController {
             FilesLayout::List => {
                 state.set_layout(FilesLayout::List);
                 state.set_scroll_to_row(self.files.active_row().unwrap_or(0) as i32);
-                self.playback.stop(true);
+                self.playback.stop();
             },
             FilesLayout::Single => {
                 state.set_layout(FilesLayout::Single);

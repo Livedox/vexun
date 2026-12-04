@@ -1,4 +1,4 @@
-import { FileDropButton } from "main-screen/file-drop.slint";
+import { FileDropZone } from "main-screen/file-drop-zone.slint";
 import { Button, ScrollView } from "std-widgets.slint";
 import { AppState } from "state.slint";
 import { Colors } from "colors.slint";
@@ -8,29 +8,30 @@ import { AppScreen } from "types.slint";
 
 export component MainScreen inherits Rectangle {
     VerticalLayout {
-    padding-top: 30px;
-    spacing: 10px;
-
-    HorizontalLayout {
-        alignment: center;
+        padding: 20px;
         spacing: 10px;
 
-        M3Button {
-            text: @tr("Setting");
-            clicked => {
-                AppState.screen = AppScreen.Settings;
-            }
-            variant: M3ButtonVariant.tonal;
-        }
-        FileDropButton {}
-    }
-
-    ScrollView {
-        vertical-stretch: 1;
-        horizontal-scrollbar-policy: always-off;
         HorizontalLayout {
-            alignment: center;
+            spacing: 10px;
 
+            M3Button {
+                text: @tr("Setting");
+                clicked => {
+                    AppState.screen = AppScreen.Settings;
+                }
+                variant: M3ButtonVariant.tonal;
+            }
+            FileDropZone {}
+        }
+
+        Text {
+            text: @tr("Recent: ");
+            font-size: 20px;
+        }
+
+        ScrollView {
+            vertical-stretch: 1;
+            horizontal-scrollbar-policy: always-off;
             VerticalLayout {
                 alignment: start;
                 padding-left: 20px;
@@ -46,5 +47,4 @@ export component MainScreen inherits Rectangle {
             }
         }
     }
-}
 }

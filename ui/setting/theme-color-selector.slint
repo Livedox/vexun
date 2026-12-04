@@ -1,0 +1,76 @@
+import { ColorSwatch } from "color-swatch.slint";
+import { Colors } from "../colors.slint";
+import { ThemeColor } from "../types.slint";
+
+struct ColorOption {
+    fill: brush,
+    check-color: color,
+    theme: ThemeColor,
+    label: string,
+}
+
+export component ThemeColorSelector inherits Rectangle {
+    in property <ThemeColor> current-color: ThemeColor.Wallpaper;
+    callback color-selected(ThemeColor);
+
+    property <[ColorOption]> options: [
+        {
+            fill: #E07A5F,
+            check-color: Colors.on-primary,
+            theme: ThemeColor.Peach,
+            label: @tr("Peach"),
+        },
+        {
+            fill: #4CAF7D,
+            check-color: Colors.on-primary,
+            theme: ThemeColor.Mint,
+            label: @tr("Mint"),
+        },
+        {
+            fill: #5B8DEF,
+            check-color: Colors.on-primary,
+            theme: ThemeColor.Hydrangea,
+            label: @tr("Hydrangea"),
+        },
+        {
+            fill: @linear-gradient(135deg, #E07A5F 0%, #52B788 50%, #5C8DF6 100%),
+            check-color: white,
+            theme: ThemeColor.Wallpaper,
+            label: @tr("From desktop wallpapers"),
+        },
+    ];
+
+    property <string> hovered-label: "";
+
+    VerticalLayout {
+        spacing: 6px;
+        alignment: start;
+
+        HorizontalLayout {
+            spacing: 10px;
+
+            for item in root.options : swatch := ColorSwatch {
+                swatch-fill: item.fill;
+                check-color: item.check-color;
+                selected: item.theme == root.current-color;
+
+                clicked => { root.color-selected(item.theme); }
+
+                changed hovered => {
+                    if (self.hovered) {
+                        root.hovered-label = item.label;
+                    } else if (root.hovered-label == item.label) {
+                        root.hovered-label = "";
+                    }
+                }
+            }
+        }
+
+        Text {
+            height: 16px;
+            text: root.hovered-label;
+            color: Colors.on-surface-variant;
+            font-size: 12px;
+        }
+    }
+}

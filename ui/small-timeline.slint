@@ -1,4 +1,4 @@
-import { IconButton, ImageButton } from "image-button.slint";
+import { ImageButton } from "image-button.slint";
 import { Colors } from "colors.slint";
 import { Slider } from "slider.slint";
 
@@ -30,6 +30,7 @@ export component SmallTimeline inherits Rectangle {
         slider := Slider {
             fill-color: slider-color;
             thumb-color: slider-color;
+            fill-color-end: slider-color;
 
             horizontal-stretch: 1;
             height: root.height;

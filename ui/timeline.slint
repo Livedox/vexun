@@ -1,7 +1,7 @@
 import { Button, VerticalBox, HorizontalBox } from "std-widgets.slint";
 import { Colors } from "colors.slint";
 import { TrackInfo } from "types.slint";
-import { IconButton, ImageButton } from "image-button.slint";
+import { ImageButton } from "image-button.slint";
 import { Sound } from "sound.slint";
 import { Slider } from "slider.slint";
 import { Colors } from "colors.slint";
@@ -179,7 +179,7 @@ export component PlayerControls inherits Rectangle {
     in property <int> duration-ms: 0;
     in property <int> buffered-ms: 0;
 
-    in property <bool> playing: false;
+    in property <bool> paused: false;
     in property <int> volume: 80;
     in property <bool> muted: false;
 
@@ -249,7 +249,7 @@ export component PlayerControls inherits Rectangle {
                     height: 60px;
     
                     ImageButton {
-                        icon: root.playing ?
+                        icon: root.paused ?
                             @image-url("../assets/play.svg") :
                             @image-url("../assets/pause.svg");
                         colorize: Colors.primary;

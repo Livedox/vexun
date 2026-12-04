@@ -11,7 +11,8 @@ export component Slider inherits Rectangle {
     in property <length> hit-height: 28px;
     in property <color> track-color: Colors.surface-container-highest;
     in property <color> buffer-color: Colors.surface-variant;
-    in property <color> fill-color: Colors.primary;
+    in property <color> fill-color: Colors.secondary;
+    in property <color> fill-color-end: Colors.primary;
     in property <color> thumb-color: Colors.primary;
     in property <color> thumb-border-color: Colors.surface;
     in property <length> thumb-border-width: 2px;
@@ -72,7 +73,7 @@ export component Slider inherits Rectangle {
             x: 0px;
             width: root.fill-ratio() * parent.width;
             height: parent.height;
-            background: root.fill-color;
+            background: @linear-gradient(90deg, root.fill-color 0%, root.fill-color-end root.fill-ratio());
             border-radius: parent.border-radius;
         }
     }

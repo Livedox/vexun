@@ -1,23 +1,21 @@
 import { Colors } from "../colors.slint";
+import { Colors } from "../colors.slint";
 
-export enum ThemeColor {
-    Wallpaper,
-    Peach, 
-    Mint,
-    Hydrangea,
-}
-
-export component ThemeColorSwatch inherits Rectangle {
-    in property <color> swatch-color;
-    in property <bool> is-wallpaper: false;
+export component ColorSwatch inherits Rectangle {
+    in property <brush> swatch-fill;
+    in property <color> check-color: Colors.on-primary;
     in property <bool> selected: false;
+
+    out property <bool> hovered: touch.has-hover;
     callback clicked;
 
     width: 44px;
     height: 44px;
     border-radius: 22px;
     border-width: root.selected ? 2px : 1px;
-    border-color: root.selected ? Colors.primary : Colors.outline-variant;
+    border-color: root.selected ? Colors.primary : (
+        touch.has-hover ? Colors.outline : Colors.outline-variant
+    );
 
     Rectangle {
         x: 4px;
@@ -25,18 +23,13 @@ export component ThemeColorSwatch inherits Rectangle {
         width: parent.width - 8px;
         height: parent.height - 8px;
         border-radius: self.width / 2;
+        background: root.swatch-fill;
 
-        background: root.is-wallpaper
-            ? @linear-gradient(135deg, #E07A5F 0%, #52B788 50%, #5C8DF6 100%)
-            : root.swatch-color;
-
-        Text {
-            text: root.selected ? "✓" : "";
-            color: root.is-wallpaper ? white : Colors.on-primary;
-            font-size: 16px;
-            font-weight: 700;
-            horizontal-alignment: center;
-            vertical-alignment: center;
+        if selected: Image {
+            source: @image-url("../../assets/check.svg");
+            width: 16px;
+            height: 16px;
+            colorize: root.check-color;
         }
     }
 

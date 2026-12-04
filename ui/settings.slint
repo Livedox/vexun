@@ -2,9 +2,9 @@ import { Colors } from "colors.slint";
 import { LinkText } from "link-text.slint";
 import { M3Button } from "m3button.slint";
 import { AppState, SettingsState } from "state.slint";
-import { LanguageSelector } from "language-selector.slint";
-import { BrightnessSelector } from "setting/brightness-selector.slint";
-import { ThemeColor } from "setting/choose-theme-color.slint";
+import { DropdownSelect } from "dropdown-select.slint";
+import { ThemeModeSelector } from "setting/theme-mode-selector.slint";
+import { ThemeColorSelector } from "setting/theme-color-selector.slint";
 import { ScrollView } from "std-widgets.slint";
 import { License } from "license.slint";
 import { AppScreen } from "types.slint";
@@ -22,11 +22,22 @@ export component Settings inherits Rectangle {
                 clicked => {AppState.screen = AppScreen.Main}
             }
 
-            LanguageSelector {}
+            DropdownSelect {
+                options: SettingsState.supported-langs;
+                selected-value: SettingsState.active-lang-code;
+                selected-label: SettingsState.active-lang-label;
+                selected(code) => { SettingsState.set-lang(code); }
+            }
             HorizontalLayout {
                 spacing: 10px;
-                BrightnessSelector {}
-                ThemeColor {}
+                ThemeModeSelector {
+                    current-mode: SettingsState.theme-mode;
+                    mode-selected(m) => {SettingsState.set-theme-mode(m)};
+                }
+                ThemeColorSelector {
+                    current-color: SettingsState.theme-color;
+                    color-selected(color) => { SettingsState.set-theme-color(color); }
+                }
             }
 
 

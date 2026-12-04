@@ -1,0 +1,198 @@
+import { AppState, PlayerState } from "state.slint";
+import { Colors } from "colors.slint";
+import { PlayerControls } from "timeline.slint";
+import { FileData, FileType } from "types.slint";
+import { SpectrumBars } from "spectrum-bars.slint";
+
+component SideNavButtons inherits Rectangle {
+    width: 100%;
+    height: 100%;
+
+    prev-area := TouchArea {
+        x: 0px;
+        y: 0px;
+        width: 48px;
+        height: 100%;
+        mouse-cursor: pointer;
+        clicked => { AppState.shift-file(-1); }
+
+        Rectangle {
+            background: @linear-gradient(90deg, Colors.tertiary-container.with-alpha(0.65) 0%, transparent 100%);
+            opacity: prev-area.has-hover ? 1.0 : 0.0;
+            animate opacity { duration: 150ms; easing: ease-in-out; }
+
+            Text {
+                text: "‹";
+                font-size: 32px;
+                color: Colors.on-tertiary-container;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    next-area := TouchArea {
+        x: parent.width - self.width;
+        y: 0px;
+        width: 48px;
+        height: 100%;
+        mouse-cursor: pointer;
+        clicked => { AppState.shift-file(1); }
+
+        Rectangle {
+            background: @linear-gradient(270deg, Colors.tertiary-container.with-alpha(0.65) 0%, transparent 100%);
+            opacity: next-area.has-hover ? 1.0 : 0.0;
+            animate opacity { duration: 150ms; easing: ease-in-out; }
+
+            Text {
+                text: "›";
+                font-size: 32px;
+                color: Colors.on-tertiary-container;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+export component SingleFileView inherits Rectangle {
+    in property <ImageFit> image-fit: contain;
+    in property <ImageRendering> image-rendering: smooth;
+    in property <FileData> file;
+
+    callback toggle-fullscreen();
+
+    property <bool> is-image: file.type == FileType.Image || file.type == FileType.AnimatedImage;
+    property <bool> is-video: file.type == FileType.Video;
+    property <bool> is-audio: file.type == FileType.Audio;
+    property <bool> is-playable: is-video || is-audio;
+
+    property <bool> controls-recently-hovered: false;
+    property <bool> controls-visible: !is-video || controls-area.has-hover || controls-recently-hovered || PlayerState.paused;
+
+    if is-image : Image {
+        z: 0;
+        source: PlayerState.image-frame;
+        width: 100%;
+        height: 100%;
+        image-fit: root.image-fit;
+        image-rendering: root.image-rendering;
+    }
+
+    if is-video : Image {
+        z: 0;
+        visible: file.id == PlayerState.video-id;
+        source: PlayerState.video-frame;
+        width: 100%;
+        height: 100%;
+        image-fit: root.image-fit;
+    }
+
+    if is-audio : SpectrumBars {
+        z: 0;
+        y: 0;
+        visible: file.id == PlayerState.audio-id;
+        width: 100%;
+        height: parent.height - controls-area.height;
+        bars: PlayerState.spectrum-bars;
+    }
+
+    if is-video : VerticalLayout {
+        z: 1;
+        width: 100%;
+        height: 100%;
+        alignment: end;
+        padding-bottom: root.controls-visible ? (controls-area.height + 12px) : 24px;
+        animate padding-bottom { duration: 200ms; easing: ease-out; }
+
+        for subtitle in PlayerState.subtitles : HorizontalLayout {
+            alignment: center;
+            for part in subtitle.parts : Text {
+                text: part.text;
+                color: part.has-color ? part.color : white;
+                stroke: black;
+                stroke-width: 1px;
+                font-size: 20px;
+            }
+        }
+    }
+
+    if is-video : TouchArea {
+        z: 2;
+        mouse-cursor: (AppState.cursor-visible || PlayerState.paused) ? default : none;
+
+        cursor-timer := Timer {
+            interval: 2500ms;
+            triggered => {
+                self.running = false;
+                if (!PlayerState.paused) {
+                    AppState.set-cursor-visible(false);
+                }
+            }
+        }
+
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.move) {
+                AppState.set-cursor-visible(true);
+                cursor-timer.restart();
+            }
+        }
+    }
+
+    SideNavButtons { z: 3; }
+
+    controls-area := TouchArea {
+        z: 4;
+        visible: root.is-playable;
+        x: 0;
+        y: parent.height - self.height;
+        width: 100%;
+        height: controls.preferred-height + 24px;
+
+        hide-timer := Timer {
+            interval: 2000ms;
+            running: false;
+            triggered => {
+                self.running = false;
+                root.controls-recently-hovered = false;
+            }
+        }
+
+        changed has-hover => {
+            if (self.has-hover) {
+                hide-timer.running = false;
+                root.controls-recently-hovered = true;
+                AppState.set-cursor-visible(true);
+            } else {
+                hide-timer.running = true;
+            }
+        }
+
+        controls := PlayerControls {
+            x: 0;
+            y: parent.height - self.height;
+            width: 100%;
+
+            opacity: root.controls-visible ? 0.92 : 0.0;
+            animate opacity { duration: 200ms; easing: ease-in-out; }
+
+            audio-tracks: root.is-video ? PlayerState.audio-tracks : [];
+            subtitle-tracks: root.is-video ? PlayerState.subtitle-tracks : [];
+            duration-ms: PlayerState.duration-ms;
+            position-ms: PlayerState.position-ms;
+            volume: PlayerState.volume;
+            paused: PlayerState.paused;
+            muted: PlayerState.muted;
+
+            seek(v) => { PlayerState.seek-ms(v); }
+            play-pause => { PlayerState.toggle-pause(); }
+            skip-backward => { PlayerState.skip-backward(); }
+            skip-forward => { PlayerState.skip-forward(); }
+            set-volume(v) => { PlayerState.set-volume(v); }
+            toggle-mute => { PlayerState.toggle-mute(); }
+            select-audio-track(v) => { PlayerState.select-audio-track(v); }
+            select-subtitle-track(v) => { PlayerState.select-subtitle-track(v); }
+            toggle-fullscreen => { root.toggle-fullscreen(); }
+        }
+    }
+}

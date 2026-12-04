@@ -1,0 +1,77 @@
+import { Colors } from "../colors.slint";
+import { FileApi } from "../state.slint";
+
+export component FileDropZone inherits Rectangle {
+    in property <string> title: @tr("Select a folder or drag and drop");
+    in property <string> subtitle: @tr("(Drag and drop does not work on all platforms)");
+    in property <string> drop-title: @tr("Drop folder here");
+
+    property <bool> is-dragging-over: drop.current-action != DragAction.none;
+
+    width: 380px;
+    height: 120px;
+    border-radius: 12px;
+    border-width: 2px;
+    border-color: Colors.outline-variant;
+    background: Colors.surface-container-low;
+
+    animate background { duration: 150ms; easing: ease-out; }
+    animate border-color { duration: 150ms; easing: ease-out; }
+
+    states [
+        dragging when root.is-dragging-over : {
+            background: Colors.tertiary-container;
+            border-color: Colors.tertiary;
+        }
+        pressed when touch.pressed : {
+            background: Colors.surface-container-high;
+            border-color: Colors.primary;
+        }
+        hovered when touch.has-hover : {
+            background: Colors.surface-container;
+            border-color: Colors.primary;
+        }
+    ]
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            FileApi.browse-file-clicked();
+        }
+    }
+
+    VerticalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        alignment: center;
+        spacing: 6px;
+
+        Text {
+            text: root.is-dragging-over ? root.drop-title : root.title;
+            color: root.is-dragging-over ? Colors.on-tertiary-container : Colors.on-surface;
+            font-size: 16px;
+            font-weight: 500;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+
+        if !root.is-dragging-over : Text {
+            text: root.subtitle;
+            color: Colors.on-surface-variant;
+            font-size: 12px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+
+    drop := DropArea {
+        can-drop(event) => {
+            FileApi.can-drop-file(event.data) ? DragAction.copy : DragAction.none
+        }
+
+        dropped(event) => {
+            FileApi.handle-dropped-file(event.data);
+            return event.proposed-action;
+        }
+    }
+}

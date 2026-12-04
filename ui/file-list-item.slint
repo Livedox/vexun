@@ -1,0 +1,189 @@
+import { Colors } from "colors.slint";
+import { AppState, PlayerState } from "state.slint";
+import { LinkText } from "link-text.slint";
+import { ImageButton } from "image-button.slint";
+import { SmallTimeline } from "small-timeline.slint";
+import { Sound } from "sound.slint";
+import { FileData, FileType } from "types.slint";
+import { SpectrumBars } from "spectrum-bars.slint";
+
+export component FileThumbnail inherits Rectangle {
+    in property <FileType> type: FileType.Other;
+    in property <image> icon;
+
+    property <image> fallback-icon:
+        type == FileType.Image || type == FileType.AnimatedImage ? @image-url("../assets/image-preview.svg") :
+        type == FileType.Video ? @image-url("../assets/video-preview.svg") :
+        type == FileType.Audio ? @image-url("../assets/audio-preview.svg") :
+            @image-url("../assets/other-preview.svg");
+
+    if icon.width > 0 : Image {
+        source: root.icon;
+        width: 100%;
+        height: 100%;
+        image-fit: contain;
+        image-rendering: root.icon.width * 1px < root.width ? pixelated : smooth;
+    }
+
+    if icon.width == 0 : Image {
+        source: root.fallback-icon;
+        colorize: Colors.on-tertiary-container;
+        width: 100%;
+        height: 100%;
+        image-fit: contain;
+    }
+}
+
+export component FileListItem inherits Rectangle {
+    in property <FileData> file;
+    in property <int> file-idx;
+
+    property <length> preview-width: AppState.preview-width;
+    property <length> preview-height: AppState.preview-height;
+
+    property <bool> is-hovered: touch.has-hover
+        || timeline.hovered
+        || sound.hovered
+        || name-link.hovered
+        || fast-copy-btn.hovered
+        || copy-btn.hovered;
+
+    property <bool> is-image-type: file.type == FileType.Image || file.type == FileType.AnimatedImage;
+    property <bool> is-audio-type: file.type == FileType.Audio;
+    property <bool> is-video-type: file.type == FileType.Video;
+
+    property <bool> show-live-image: root.is-hovered && root.is-image-type && file.id == PlayerState.image-id;
+    property <bool> show-live-audio: root.is-hovered && root.is-audio-type && file.id == PlayerState.audio-id;
+    property <bool> show-live-video: root.is-hovered && root.is-video-type && file.id == PlayerState.video-id;
+    property <bool> show-media-controls: root.is-hovered && (root.is-audio-type || root.is-video-type);
+
+    property <bool> has-live-preview: root.show-live-image || root.show-live-audio || root.show-live-video;
+    property <bool> show-spectrum: root.show-live-audio || (file.has-audio-preview && !root.has-live-preview);
+    property <bool> show-live-frame: root.show-live-image || root.show-live-video;
+    property <bool> show-static-thumb: !root.show-spectrum && !root.show-live-frame;
+
+    changed is-hovered => {
+        if (root.is-hovered) {
+            AppState.hover-preview-start(file.id);
+        } else {
+            AppState.hover-preview-end(file.id);
+        }
+    }
+
+    width: 100%;
+    height: root.preview-height;
+    background: root.is-hovered ? Colors.surface-container : Colors.surface-container-low;
+
+    touch := TouchArea {}
+
+    HorizontalLayout {
+        width: 100%;
+        spacing: 12px;
+
+        if root.show-spectrum : SpectrumBars {
+            width: root.preview-width;
+            height: root.preview-height;
+            bars: root.show-live-audio ? PlayerState.spectrum-bars : file.audio-bars;
+        }
+
+        if root.show-static-thumb : FileThumbnail {
+            width: root.preview-width;
+            height: root.preview-height;
+            icon: file.icon;
+            type: file.type;
+        }
+
+        if root.show-live-frame : Image {
+            width: root.preview-width;
+            height: root.preview-height;
+            source: root.show-live-video ? PlayerState.video-frame : PlayerState.image-frame;
+            image-fit: contain;
+            image-rendering: root.show-live-image && self.source.width * 1px < self.width ? pixelated : smooth;
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            padding-right: 12px;
+            spacing: 4px;
+
+            HorizontalLayout {
+                width: root.width - preview-width - 10px;
+                alignment: start;
+                name-link := LinkText {
+                    text: file.name;
+                    text-color: Colors.on-surface;
+                    font-size: 19px;
+                    overflow: elide;
+                    clicked => { AppState.open-file(file.id); }
+                }
+            }
+
+            Text {
+                width: root.width - preview-width - 10px;
+                text: file.path;
+                color: Colors.on-surface-variant;
+                font-size: 13px;
+                overflow: elide;
+            }
+
+            HorizontalLayout {
+                spacing: 16px;
+                vertical-stretch: 1;
+
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 4px;
+
+                        fast-copy-btn := ImageButton {
+                            icon: @image-url("../assets/copy-fast.svg");
+                            width: 40px;
+                            height: 40px;
+                            colorize: Colors.primary;
+                            clicked => { AppState.copy-to-last-folder(file.id); }
+                        }
+
+                        copy-btn := ImageButton {
+                            icon: @image-url("../assets/copy.svg");
+                            width: 40px;
+                            height: 40px;
+                            colorize: Colors.primary;
+                            clicked => { AppState.copy-to-folder(file.id); }
+                        }
+                    }
+                    Rectangle {height: 6px;}
+                }
+
+                HorizontalLayout {
+                    visible: root.show-media-controls;
+                    horizontal-stretch: 1;
+                    spacing: 12px;
+
+                    VerticalLayout {
+                        alignment: center;
+                        timeline := SmallTimeline {
+                            horizontal-stretch: 1;
+                            slider-color: Colors.tertiary;
+                            position-ms: PlayerState.position-ms;
+                            duration-ms: PlayerState.duration-ms;
+                            paused: PlayerState.paused;
+    
+                            seek(v) => { PlayerState.seek-ms(v); }
+                            play-pause => { PlayerState.toggle-pause(); }
+                        }
+                    }
+
+                    sound := Sound {
+                        show-text-volume: false;
+                        sound-color: Colors.tertiary;
+                        volume: PlayerState.volume;
+                        muted: PlayerState.muted;
+
+                        set-volume(v) => { PlayerState.set-volume(v); }
+                        toggle-mute => { PlayerState.toggle-mute(); }
+                    }
+                }
+            }
+        }
+    }
+}

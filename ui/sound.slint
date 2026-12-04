@@ -1,4 +1,4 @@
-import { IconButton, ImageButton } from "image-button.slint";
+import { ImageButton } from "image-button.slint";
 import { Colors } from "colors.slint";
 import { Slider } from "slider.slint";
 
@@ -34,6 +34,7 @@ export component Sound inherits HorizontalLayout {
         slider := Slider {
             height: 24px;
             fill-color: sound-color;
+            fill-color-end: sound-color;
             thumb-color: sound-color;
             value: root.shown-volume;
             thumb-size: 12px;
