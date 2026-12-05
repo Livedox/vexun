@@ -93,6 +93,7 @@ export component FileList inherits Rectangle {
 
     list := ListView {
         vertical-stretch: 1;
+        horizontal-scrollbar-policy: always-off;
         for file[index] in root.files: Rectangle {
             height: AppState.preview-height + 10px;
 

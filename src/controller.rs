@@ -200,6 +200,7 @@ impl AppController {
     }
 
     pub fn shift_file(&self, v: i32) {
+        if v != 0 {self.playback.stop();}
         let Some(prev) = self.files.shift_active(v) else {return};
         let Some(ui) = self.ui.upgrade() else {return};
         let state = ui.global::<AppState>();

@@ -73,3 +73,8 @@ Text and other non-media files (`notes.txt`, `readme.md`, `data.json`) are ignor
 ## License
 
 Licensed under the GNU GPLv3.
+
+## Building from source
+
+1. Follow the [`ffmpeg_next`](https://crates.io/crates/ffmpeg-next) setup instructions.
+2. Build the project with `cargo build --release`.
