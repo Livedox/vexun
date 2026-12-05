@@ -8,7 +8,7 @@ Choose a folder and it recursively scans it and all subfolders, gathering images
 
 ## Features
 
-- Recursively scans a folder and all its subfolders
+- Scans a folder and all its subfolders
 - Collects images, animated images, audio, and video into one continuous feed
 - Subtitles and audio tracks
 - Seeking forward and backward
