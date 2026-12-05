@@ -13,7 +13,8 @@ export global AppState {
 
     in property <string> scanning-path;
     in-out property <[string]> recent-paths;
-
+    in-out property <bool> hover-allowed: true;
+    
     in property <FilterMode> filter-mode: {
         audio: true,
         image: true,
@@ -46,6 +47,7 @@ export global AppState {
     callback open-external-link(string);
 
     callback set-cursor-visible(bool);
+    callback delete(int);
 }
 
 

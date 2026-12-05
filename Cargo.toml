@@ -33,6 +33,7 @@ rapidhash = {version = "4.5.1", features = ["unsafe"]}
 natord = "1.0.9"
 open = "5.4.5"
 subtitler = "2.13.0"
+trash = "5.4.0"
 
 [build-dependencies]
 slint-build = { version = "1.19.1", features = ["image-default-formats"] }

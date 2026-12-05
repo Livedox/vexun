@@ -106,6 +106,29 @@ impl FileModelInner {
     }
 
 
+    fn remove_by_id(&mut self, id: i32) -> Option<usize> {
+        let raw_idx = self.id_to_raw_idx.remove(&id)?;
+        let visible_row = self.visible_indices.iter().position(|&idx| idx == raw_idx);
+
+        self.files.remove(raw_idx as usize);
+        for idx in self.id_to_raw_idx.values_mut() {
+            if *idx > raw_idx {
+                *idx -= 1;
+            }
+        }
+        if self.active_id == Some(id) {
+            self.active_id = None;
+            self.active_row = None;
+        }
+
+        self.preview_cache.pop(&id);
+        self.pending_thumbnails.remove(&id);
+
+        self.rebuild_view();
+        visible_row
+    }
+
+
     fn rebuild_view(&mut self) {
         let mut indices: Vec<u32> = self
             .files
@@ -164,6 +187,12 @@ impl FileModel {
         }
     }
 
+    pub fn remove_by_id(&self, id: i32) -> Option<usize> {
+        let row = self.inner.borrow_mut().remove_by_id(id)?;
+        // self.notify.row_removed(row, 1);
+        self.notify.reset();
+        Some(row)
+    }
 
     pub fn visible_row_by_id(&self, id: i32) -> Option<usize> {
         self.inner.borrow().visible_row_by_id(id)

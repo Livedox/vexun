@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use slint::language::ColorScheme;
 use slint::winit_030::WinitWindowAccessor;
@@ -435,10 +436,14 @@ impl AppController {
     pub fn toggle_mute(&self) {
         let Some(ui) = self.ui.upgrade() else {return};
         self.config.toggle_muted();
+        let muted = self.config.muted();
+        if !muted && self.config.volume() == 0 {
+            self.config.set_volume(20);
+        }
+        
         let v = self.config.volume_with_muted();
         self.playback.audio.borrow().set_volume(v);
         let v = self.config.volume();
-        let muted = self.config.muted();
         let state = ui.global::<PlayerState>();
         state.set_volume(v);
         state.set_muted(muted);
@@ -516,6 +521,28 @@ impl AppController {
         ui.window().with_winit_window(|w| {
             w.set_cursor_visible(v);
         });
+    }
+
+    pub fn delete(&self, id: i32) {
+        let Some((_name, path)) = self.files.file_info(id) else {return};
+        let Some(ui) = self.ui.upgrade() else {return;};
+        self.playback.stop();
+        // The code is absolutely terrible, but I’m just fed up with working on this
+        let mut rerr = None;
+        for _ in 0..5 {
+            std::thread::sleep(Duration::from_millis(50));
+            match trash::delete(path.as_str()) {
+                Err(err) => {rerr = Some(err)}
+                Ok(_) => {
+                    self.files.remove_by_id(id);
+                    ui.invoke_notify(format!("Moved to trash: {}", path).into());
+                    return;
+                }
+            }
+        }
+        if let Some(err) = rerr {
+            ui.invoke_notify(format!("Failed to move to trash: {}", err).into());
+        }
     }
 }
 

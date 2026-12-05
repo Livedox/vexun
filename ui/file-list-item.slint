@@ -40,13 +40,13 @@ export component FileListItem inherits Rectangle {
 
     property <length> preview-width: AppState.preview-width;
     property <length> preview-height: AppState.preview-height;
-
-    property <bool> is-hovered: touch.has-hover
+    property <bool> is-hovered: AppState.hover-allowed && (touch.has-hover
         || timeline.hovered
         || sound.hovered
         || name-link.hovered
         || fast-copy-btn.hovered
-        || copy-btn.hovered;
+        || copy-btn.hovered
+        || trash-btn.hovered);
 
     property <bool> is-image-type: file.type == FileType.Image || file.type == FileType.AnimatedImage;
     property <bool> is-audio-type: file.type == FileType.Audio;
@@ -61,6 +61,8 @@ export component FileListItem inherits Rectangle {
     property <bool> show-spectrum: root.show-live-audio || (file.has-audio-preview && !root.has-live-preview);
     property <bool> show-live-frame: root.show-live-image || root.show-live-video;
     property <bool> show-static-thumb: !root.show-spectrum && !root.show-live-frame;
+    property <length> last-mouse-x: 0px;
+    property <length> last-mouse-y: 0px;
 
     changed is-hovered => {
         if (root.is-hovered) {
@@ -77,7 +79,7 @@ export component FileListItem inherits Rectangle {
     touch := TouchArea {}
 
     HorizontalLayout {
-        width: 100%;
+        width: root.width;
         spacing: 12px;
 
         if root.show-spectrum : SpectrumBars {
@@ -155,7 +157,6 @@ export component FileListItem inherits Rectangle {
                 }
 
                 HorizontalLayout {
-                    visible: root.show-media-controls;
                     horizontal-stretch: 1;
                     spacing: 12px;
 
@@ -163,6 +164,7 @@ export component FileListItem inherits Rectangle {
                         alignment: center;
                         timeline := SmallTimeline {
                             horizontal-stretch: 1;
+                            visible: root.show-media-controls;
                             slider-color: Colors.tertiary;
                             position-ms: PlayerState.position-ms;
                             duration-ms: PlayerState.duration-ms;
@@ -174,6 +176,7 @@ export component FileListItem inherits Rectangle {
                     }
 
                     sound := Sound {
+                        visible: root.show-media-controls;
                         show-text-volume: false;
                         sound-color: Colors.tertiary;
                         volume: PlayerState.volume;
@@ -182,7 +185,21 @@ export component FileListItem inherits Rectangle {
                         set-volume(v) => { PlayerState.set-volume(v); }
                         toggle-mute => { PlayerState.toggle-mute(); }
                     }
-                }
+
+                    Rectangle {horizontal-stretch: 1;}
+
+                    VerticalLayout {
+                        alignment: center;
+                        trash-btn := ImageButton {
+                            icon: @image-url("../assets/trash.svg");
+                            width: 40px;
+                            height: 40px;
+                            colorize: Colors.error;
+                            clicked => { AppState.delete(file.id); }
+                        }
+                        Rectangle { height: 6px; width: 20px; }
+                    }
+                } 
             }
         }
     }

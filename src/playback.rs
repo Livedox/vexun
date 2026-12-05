@@ -155,7 +155,7 @@ impl PlaybackSession {
 
     pub fn stop(&self) {
         self.active_media_id.set(-1);
-        self.player.send(PlayerCommand::Close {});
+        self.player.send(PlayerCommand::Close);
         self.spectrum_queue.borrow_mut().clear();
         self.subtitles_queue.borrow_mut().clear();
         self.subtitles_model.clear();

@@ -2,9 +2,8 @@
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
-
 use ffmpeg_next as ffmpeg;
-use slint::{Timer, TimerMode};
+use slint::{Timer, TimerMode, winit_030::{WinitWindowAccessor, winit::event::WindowEvent}};
 
 use crate::controller::AppController;
 
@@ -40,8 +39,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
        .backend_name("winit".into())
        .select()?;
     let ui = MainWindow::new()?;
-    let app = AppController::new(&ui);
     
+    let app = AppController::new(&ui);
+    // This hack is needed because slint is crap
+    ui.window().on_winit_window_event(bind!(app, |_w, e| {
+        if let Some(ui) = app.ui.upgrade() {
+            match e {
+                WindowEvent::CursorMoved { device_id: _, position: _ } => {
+                    ui.global::<AppState>().set_hover_allowed(true);
+                },
+                WindowEvent::MouseWheel { device_id: _, delta: _, phase: _ } => {
+                    ui.global::<AppState>().set_hover_allowed(false);
+                },
+                _ => {}
+            };
+        }
+        slint::winit_030::EventResult::Propagate
+    }));
+
     let file_api = ui.global::<FileApi>();
     file_api.on_can_drop_file(|t| t.file_paths().is_ok_and(|mut i| i.any(|f| f.is_dir())));
     file_api.on_handle_dropped_file(bind!(app, |t| {
@@ -58,8 +73,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     state.on_shift_file(bind!(app, |v| app.shift_file(v)));
     state.on_open_file(bind!(app, |id| app.open_file(id)));
     state.on_hover_preview_start(
-        bind!(app, |idx| app.hover_preview_start(idx)));
-    state.on_hover_preview_end(bind!(app, |idx| app.hover_preview_end(idx)));
+        bind!(app, |id| app.hover_preview_start(id)));
+    state.on_hover_preview_end(bind!(app, |id| app.hover_preview_end(id)));
     state.on_open_recent_folder(bind!(app, |r| app.open_recent_folder(r)));
     state.on_open_external_link(|link| {let _ = open::that(link.as_str());});
     state.on_set_sort_mode(bind!(app, |m| app.set_sort_mode(m)));
@@ -70,6 +85,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     state.on_copy_to_folder(bind!(app, |id| app.copy_to_folder(id, false)));
     state.on_copy_to_last_folder(bind!(app, |id| app.copy_to_folder(id, true)));
     state.on_set_cursor_visible(bind!(app, |v| app.set_cursor_visible(v)));
+    state.on_delete(bind!(app, |id| app.delete(id)));
 
     let state = ui.global::<SettingsState>();
     state.on_set_theme_mode(bind!(app, |m| app.set_theme_mode(m)));
