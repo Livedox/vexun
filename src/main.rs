@@ -35,6 +35,11 @@ macro_rules! bind {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     ffmpeg::init()?;
+    #[cfg(debug_assertions)]
+    ffmpeg::log::set_level(ffmpeg::log::Level::Warning);
+    #[cfg(not(debug_assertions))]
+    ffmpeg::log::set_level(ffmpeg::log::Level::Quiet);
+
     slint::BackendSelector::new()
        .backend_name("winit".into())
        .select()?;

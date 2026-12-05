@@ -4,6 +4,8 @@ A lightweight app for linear viewing of media files.
 
 Choose a folder and it recursively scans it and all subfolders, gathering images, animated images, audio, and video into one continuous feed shown in order.
 
+![](preview.webp "Preview")
+
 ## Features
 
 - Recursively scans a folder and all its subfolders
