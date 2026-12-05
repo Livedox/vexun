@@ -5,7 +5,7 @@ export component ThemeModeSelector inherits Rectangle {
     in property <ThemeMode> current-mode: ThemeMode.System;
     callback mode-selected(ThemeMode);
 
-    height: 38px;
+    height: 36px;
     border-radius: 8px;
     border-width: 1px;
     border-color: Colors.outline;
@@ -30,7 +30,7 @@ export component ThemeModeSelector inherits Rectangle {
                 Text {
                     text: item.label;
                     color: is-active ? Colors.on-secondary-container : Colors.on-surface;
-                    font-size: 13px;
+                    font-size: 16px;
                     font-weight: 500;
                     vertical-alignment: center;
                 }

@@ -14,7 +14,8 @@ export component FileDropZone inherits Rectangle {
     border-width: 2px;
     border-color: Colors.outline-variant;
     background: Colors.surface-container-low;
-
+    clip: true;
+    
     animate background { duration: 150ms; easing: ease-out; }
     animate border-color { duration: 150ms; easing: ease-out; }
 
@@ -53,6 +54,7 @@ export component FileDropZone inherits Rectangle {
             font-weight: 500;
             horizontal-alignment: center;
             wrap: word-wrap;
+            max-height: root.height;
         }
 
         if !root.is-dragging-over : Text {
@@ -61,6 +63,7 @@ export component FileDropZone inherits Rectangle {
             font-size: 12px;
             horizontal-alignment: center;
             wrap: word-wrap;
+            max-height: root.height;
         }
     }
 

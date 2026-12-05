@@ -1,6 +1,6 @@
 import { Colors } from "colors.slint";
 import { LinkText } from "link-text.slint";
-import { M3Button } from "m3button.slint";
+import { Button } from "button.slint";
 import { AppState, SettingsState } from "state.slint";
 import { DropdownSelect } from "dropdown-select.slint";
 import { ThemeModeSelector } from "setting/theme-mode-selector.slint";
@@ -9,61 +9,230 @@ import { ScrollView } from "std-widgets.slint";
 import { License } from "license.slint";
 import { AppScreen } from "types.slint";
 
+component Hotkeys inherits VerticalLayout {
+    property <[string]> labels: [
+        @tr("F11 - Fullscreen"),
+        @tr("Space - Pause/Play"),
+        @tr("Ctrl + → - Seek forward"),
+        @tr("Ctrl + ← - Seek backward"),
+        @tr("Ctrl + ↑ - Volume up"),
+        @tr("Ctrl + ↓ - Volume down"),
+        @tr("→ - Next file"),
+        @tr("← - Previous file"),
+        @tr("Shift + S - Copy to previous folder"),
+    ];
+
+    Text {
+        text: "Hotkeys: ";
+        font-size: 22px;
+        font-weight: 600;
+    }
+
+    for label in labels : Text {
+        text: label;
+        color: Colors.on-surface;
+        font-size: 20px;
+    }
+}
+
 export component Settings inherits Rectangle {
     property <bool> license;
 
-    if !license : HorizontalLayout {
-        alignment: center;
+    if !license : ScrollView {
         VerticalLayout {
+            padding: 10px;
             alignment: start;
-
-            M3Button {
+            spacing: 10px;
+            Button {
                 text: @tr("Back");
                 clicked => {AppState.screen = AppScreen.Main}
             }
 
-            DropdownSelect {
-                options: SettingsState.supported-langs;
-                selected-value: SettingsState.active-lang-code;
-                selected-label: SettingsState.active-lang-label;
-                selected(code) => { SettingsState.set-lang(code); }
-            }
             HorizontalLayout {
-                spacing: 10px;
+                alignment: start;
+                spacing: 20px;
+                Text {
+                    text: @tr("Language: ");
+                    color: Colors.on-surface;
+                    vertical-alignment: center;
+                    font-size: 22px;
+                    font-weight: 600;
+                }
+                DropdownSelect {
+                    options: SettingsState.supported-langs;
+                    selected-value: SettingsState.active-lang-code;
+                    selected-label: SettingsState.active-lang-label;
+                    selected(code) => { SettingsState.set-lang(code); }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: 20px;
+                Text {
+                    text: @tr("Theme mode: ");
+                    color: Colors.on-surface;
+                    vertical-alignment: center;
+                    font-size: 22px;
+                    font-weight: 600;
+                }
                 ThemeModeSelector {
                     current-mode: SettingsState.theme-mode;
                     mode-selected(m) => {SettingsState.set-theme-mode(m)};
                 }
-                ThemeColorSelector {
-                    current-color: SettingsState.theme-color;
-                    color-selected(color) => { SettingsState.set-theme-color(color); }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: 20px;
+                Text {
+                    text: @tr("Theme color: ");
+                    color: Colors.on-surface;
+                    // vertical-alignment: center;
+                    font-size: 22px;
+                    font-weight: 600;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    ThemeColorSelector {
+                        current-color: SettingsState.theme-color;
+                        color-selected(color) => { SettingsState.set-theme-color(color); }
+                    }
                 }
             }
 
+            VerticalLayout {
+                alignment: center;
 
-            Text {
-                text: @tr("If you found the app useful, please support me here:");
-                font-size: 22px;
-                color: Colors.on-surface;
-            }
-            LinkText {
-                text: "https://boosty.to/livedox";
-                clicked => {AppState.open-external-link("https://boosty.to/livedox")}
-                font-size: 22px;
+                Text {
+                    text: @tr("Icon legend: ");
+                    color: Colors.on-surface;
+                    font-size: 22px;
+                    font-weight: 600;
+                }
+
+                HorizontalLayout {
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            source: @image-url("../assets/copy-fast.svg");
+                            width: 24px; height: 24px;
+                            colorize: Colors.on-surface;
+                        }
+                    }
+                    Text {
+                        text: @tr(" - Copy to previous folder");
+                        font-size: 20px;
+                        color: Colors.on-surface;
+                    }
+                }
+                HorizontalLayout {
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            source: @image-url("../assets/copy.svg");
+                            width: 24px; height: 24px;
+                            colorize: Colors.on-surface;
+                        }
+                    }
+                    Text {
+                        text: @tr(" - Copy");
+                        font-size: 20px;
+                        color: Colors.on-surface;
+                    }
+                }
+                HorizontalLayout {
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            source: @image-url("../assets/filter.svg");
+                            width: 20px; height: 20px;
+                            colorize: Colors.on-surface;
+                        }
+                    }
+                    Text {
+                        text: @tr(" - Toggle filter menu");
+                        font-size: 20px;
+                        color: Colors.on-surface;
+                    }
+                }
+                HorizontalLayout {
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            source: @image-url("../assets/image-rendering.svg");
+                            width: 24px; height: 24px;
+                            colorize: Colors.on-surface;
+                        }
+                    }
+                    Text {
+                        text: @tr(" - Pixel-art filtering");
+                        font-size: 20px;
+                        color: Colors.on-surface;
+                    }
+                }
+                HorizontalLayout {
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            source: @image-url("../assets/image-fit.svg");
+                            width: 24px; height: 24px;
+                            colorize: Colors.on-surface;
+                        }
+                    }
+                    Text {
+                        text: @tr(" - Stretch media");
+                        font-size: 20px;
+                        color: Colors.on-surface;
+                    }
+                }
+                HorizontalLayout {
+                    VerticalLayout {
+                        alignment: center;
+                        HorizontalLayout {
+                            Image {
+                                source: @image-url("../assets/image-preview.svg");
+                                width: 24px; height: 24px;
+                                colorize: Colors.on-surface;
+                            }
+                            Image {
+                                source: @image-url("../assets/animated.svg");
+                                width: 24px; height: 24px;
+                                colorize: Colors.on-surface;
+                            }
+                            Image {
+                                source: @image-url("../assets/audio-preview.svg");
+                                width: 24px; height: 24px;
+                                colorize: Colors.on-surface;
+                            }
+                            Image {
+                                source: @image-url("../assets/video-preview.svg");
+                                width: 24px; height: 24px;
+                                colorize: Colors.on-surface;
+                            }
+                        }
+                    }
+                    Text {
+                        text: @tr(" - Toggle file types");
+                        font-size: 20px;
+                        color: Colors.on-surface;
+                    }
+                }
             }
 
+            Hotkeys {}
+
+            Rectangle {height: 10px;}
 
             VerticalLayout {
                 alignment: start;
 
-                Text {
-                    text: "©2026 Dmitry Kraykovsky (Livedox)";
-                    font-size: 20px;
-                    color: Colors.on-surface;
-                }
                 HorizontalLayout {
+                    alignment: start;
+                    spacing: 10px;
                     Text {
-                        text: @tr("Licensed under the GNU GPLv3 ");
+                        text: @tr("Licensed under the GNU GPLv3");
                         font-size: 20px;
                         color: Colors.on-surface;
                     }
@@ -80,6 +249,23 @@ export component Settings inherits Rectangle {
                     font-size: 20px;
                     color: Colors.on-surface;
                 }
+
+                HorizontalLayout {
+                    alignment: start;
+                    Text {
+                        text: @tr("Made with Slint: ");
+                        font-size: 20px;
+                        color: Colors.on-surface;
+                    }
+                    LinkText {
+                        text: "https://slint.rs";
+                        clicked => {AppState.open-external-link("https://slint.rs")}
+                        font-size: 20px;
+                    }
+                }
+
+                Rectangle {height: 15px;}
+
                 HorizontalLayout {
                     alignment: start;
                     Text {
@@ -101,13 +287,35 @@ export component Settings inherits Rectangle {
                         color: Colors.on-surface;
                     }
                     LinkText {
-                        text: "Place itch.io link";
+                        text: "https://livedox.itch.io/vexun";
+                        clicked => {AppState.open-external-link("https://livedox.itch.io/vexun")}
                         font-size: 20px;
                     }
                 }
+                HorizontalLayout {
+                    alignment: start;
+                    Text {
+                        text: @tr("Support me: ");
+                        font-size: 20px;
+                        color: Colors.on-surface;
+                    }
+                    LinkText {
+                        text: "https://boosty.to/livedox";
+                        clicked => {AppState.open-external-link("https://boosty.to/livedox")}
+                        font-size: 20px;
+                    }
+                }
+
+                Rectangle {height: 15px;}
+
+                Text {
+                    text: "©2026 Dmitry Kraykovsky (Livedox)";
+                    font-size: 20px;
+                    color: Colors.on-surface;
+                }
             }
         }
-    } 
+    }
     
     
     if license : Rectangle {

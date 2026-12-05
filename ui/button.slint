@@ -1,17 +1,18 @@
 import { Colors } from "colors.slint";
 
-export enum M3ButtonVariant {
+export enum ButtonVariant {
     filled,
     tonal,
     outlined,
     text, 
 }
 
-export component M3Button inherits Rectangle {
+export component Button inherits Rectangle {
     in property <string> text;
     in property <image> icon;
-    in property <M3ButtonVariant> variant: M3ButtonVariant.filled;
+    in property <ButtonVariant> variant: ButtonVariant.filled;
     in property <bool> enabled: true;
+    in property <length> padding-base: 12px;
     callback clicked;
 
     min-height: 40px;
@@ -19,23 +20,23 @@ export component M3Button inherits Rectangle {
     clip: true;
 
     background: !root.enabled ? (
-        root.variant == M3ButtonVariant.outlined || root.variant == M3ButtonVariant.text
+        root.variant == ButtonVariant.outlined || root.variant == ButtonVariant.text
             ? transparent
             : Colors.on-surface.with-alpha(0.12)
     ) : (
-        root.variant == M3ButtonVariant.filled ? Colors.primary :
-        root.variant == M3ButtonVariant.tonal ? Colors.secondary-container :
+        root.variant == ButtonVariant.filled ? Colors.primary :
+        root.variant == ButtonVariant.tonal ? Colors.secondary-container :
         transparent
     );
 
-    border-width: root.variant == M3ButtonVariant.outlined ? 1px : 0px;
+    border-width: root.variant == ButtonVariant.outlined ? 1px : 0px;
     border-color: !root.enabled
         ? Colors.on-surface.with-alpha(0.12)
         : Colors.outline;
 
     property <color> content-color: !root.enabled ? Colors.on-surface.with-alpha(0.38) : (
-        root.variant == M3ButtonVariant.filled ? Colors.on-primary :
-        root.variant == M3ButtonVariant.tonal ? Colors.on-secondary-container :
+        root.variant == ButtonVariant.filled ? Colors.on-primary :
+        root.variant == ButtonVariant.tonal ? Colors.on-secondary-container :
         Colors.primary
     );
 
@@ -49,8 +50,8 @@ export component M3Button inherits Rectangle {
     }
 
     HorizontalLayout {
-        padding-left: root.variant == M3ButtonVariant.text ? 12px : (root.icon.width > 0 ? 16px : 24px);
-        padding-right: root.variant == M3ButtonVariant.text ? 12px : 24px;
+        padding-left: root.variant == ButtonVariant.text ? padding-base : (root.icon.width > 0 ? padding-base*1.25 : padding-base*2);
+        padding-right: root.variant == ButtonVariant.text ? padding-base : padding-base*2;
         spacing: 8px;
         alignment: center;
 

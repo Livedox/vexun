@@ -9,9 +9,9 @@ export component ColorSwatch inherits Rectangle {
     out property <bool> hovered: touch.has-hover;
     callback clicked;
 
-    width: 44px;
-    height: 44px;
-    border-radius: 22px;
+    width: 36px;
+    height: 36px;
+    border-radius: 18px;
     border-width: root.selected ? 2px : 1px;
     border-color: root.selected ? Colors.primary : (
         touch.has-hover ? Colors.outline : Colors.outline-variant
@@ -27,8 +27,8 @@ export component ColorSwatch inherits Rectangle {
 
         if selected: Image {
             source: @image-url("../../assets/check.svg");
-            width: 16px;
-            height: 16px;
+            width: 13px;
+            height: 13px;
             colorize: root.check-color;
         }
     }

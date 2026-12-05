@@ -17,7 +17,7 @@ component SideNavButtons inherits Rectangle {
         clicked => { AppState.shift-file(-1); }
 
         Rectangle {
-            background: @linear-gradient(90deg, Colors.tertiary-container.with-alpha(0.65) 0%, transparent 100%);
+            background: @linear-gradient(90deg, Colors.tertiary-container.with-alpha(0.55) 0%, transparent 100%);
             opacity: prev-area.has-hover ? 1.0 : 0.0;
             animate opacity { duration: 150ms; easing: ease-in-out; }
 
@@ -40,7 +40,7 @@ component SideNavButtons inherits Rectangle {
         clicked => { AppState.shift-file(1); }
 
         Rectangle {
-            background: @linear-gradient(270deg, Colors.tertiary-container.with-alpha(0.65) 0%, transparent 100%);
+            background: @linear-gradient(270deg, Colors.tertiary-container.with-alpha(0.55) 0%, transparent 100%);
             opacity: next-area.has-hover ? 1.0 : 0.0;
             animate opacity { duration: 150ms; easing: ease-in-out; }
 
@@ -107,6 +107,7 @@ export component SingleFileView inherits Rectangle {
 
         for subtitle in PlayerState.subtitles : HorizontalLayout {
             alignment: center;
+            visible: PlayerState.subtitle-id == file.id;
             for part in subtitle.parts : Text {
                 text: part.text;
                 color: part.has-color ? part.color : white;

@@ -3,7 +3,7 @@ import { Button, ScrollView } from "std-widgets.slint";
 import { AppState } from "state.slint";
 import { Colors } from "colors.slint";
 import { LinkText } from "link-text.slint";
-import { M3Button, M3ButtonVariant } from "m3button.slint";
+import {Button, ButtonVariant } from "button.slint";
 import { AppScreen } from "types.slint";
 
 export component MainScreen inherits Rectangle {
@@ -14,17 +14,21 @@ export component MainScreen inherits Rectangle {
         HorizontalLayout {
             spacing: 10px;
 
-            M3Button {
+            Button {
                 text: @tr("Setting");
                 clicked => {
                     AppState.screen = AppScreen.Settings;
                 }
-                variant: M3ButtonVariant.tonal;
+                variant: ButtonVariant.tonal;
+                width: 120px;
+                height: 120px;
             }
-            FileDropZone {}
+            FileDropZone {
+                width: parent.width - 140px;
+            }
         }
 
-        Text {
+        if AppState.recent-paths.length != 0 : Text {
             text: @tr("Recent: ");
             font-size: 20px;
         }
