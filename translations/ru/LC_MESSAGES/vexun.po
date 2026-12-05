@@ -1,69 +1,236 @@
-#: ui/main-screen.slint:17
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"POT-Creation-Date: 2026-12-05 08:07+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: Russian <LL@li.org>\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#: ui/files-screen.slint:300
+msgctxt "FilterArea"
+msgid "Search..."
+msgstr "Поиск..."
+
+#: ui/files-screen.slint:399
+msgctxt "FilesScreen"
+msgid "Back"
+msgstr "Назад"
+
+#: ui/main-screen/file-drop-zone.slint:5
+msgctxt "FileDropZone"
+msgid "Select a folder or drag and drop"
+msgstr "Выберите папку или перетащите её сюда"
+
+#: ui/main-screen/file-drop-zone.slint:6
+msgctxt "FileDropZone"
+msgid "(Drag and drop does not work on all platforms)"
+msgstr "(Перетаскивание работает не на всех платформах)"
+
+#: ui/main-screen/file-drop-zone.slint:7
+msgctxt "FileDropZone"
+msgid "Drop folder here"
+msgstr "Перетащите папку сюда"
+
+#: ui/main-screen.slint:18
 msgctxt "MainScreen"
 msgid "Setting"
 msgstr "Настройки"
 
-#: ui/setting/brightness-selector.slint:14
-msgctxt "BrightnessSelector"
-msgid "Light"
-msgstr "Светлая"
+#: ui/main-screen.slint:32
+msgctxt "MainScreen"
+msgid "Recent: "
+msgstr "Недавние: "
 
-#: ui/setting/brightness-selector.slint:15
-msgctxt "BrightnessSelector"
-msgid "Dark"
-msgstr "Тёмная"
-
-#: ui/setting/brightness-selector.slint:16
-msgctxt "BrightnessSelector"
-msgid "System"
-msgstr "Системная"
-
-#: ui/setting/choose-theme-color.slint:17
-msgctxt "ThemeColor"
+#: ui/setting/theme-color-selector.slint:21
+msgctxt "ThemeColorSelector"
 msgid "Peach"
-msgstr "Персик"
+msgstr "Персиковый"
 
-#: ui/setting/choose-theme-color.slint:23
-msgctxt "ThemeColor"
+#: ui/setting/theme-color-selector.slint:27
+msgctxt "ThemeColorSelector"
 msgid "Mint"
-msgstr "Мята"
+msgstr "Мятный"
 
-#: ui/setting/choose-theme-color.slint:29
-msgctxt "ThemeColor"
+#: ui/setting/theme-color-selector.slint:33
+msgctxt "ThemeColorSelector"
 msgid "Hydrangea"
 msgstr "Гортензия"
 
-#: ui/setting/choose-theme-color.slint:35
-msgctxt "ThemeColor"
+#: ui/setting/theme-color-selector.slint:39
+msgctxt "ThemeColorSelector"
 msgid "From desktop wallpapers"
 msgstr "Из обоев рабочего стола"
 
-#: ui/setting.slint:16
-msgctxt "Setting"
+#: ui/setting/theme-mode-selector.slint:16
+msgctxt "ThemeModeSelector"
+msgid "Light"
+msgstr "Светлая"
+
+#: ui/setting/theme-mode-selector.slint:17
+msgctxt "ThemeModeSelector"
+msgid "Dark"
+msgstr "Тёмная"
+
+#: ui/setting/theme-mode-selector.slint:18
+msgctxt "ThemeModeSelector"
+msgid "System"
+msgstr "Системная"
+
+#: ui/settings.slint:14
+msgctxt "Hotkeys"
+msgid "F11 - Fullscreen"
+msgstr "F11 - Полный экран"
+
+#: ui/settings.slint:15
+msgctxt "Hotkeys"
+msgid "Space - Pause/Play"
+msgstr "Space - Пауза/Воспроизведение"
+
+#: ui/settings.slint:16
+msgctxt "Hotkeys"
+msgid "Ctrl + → - Seek forward"
+msgstr "Ctrl + → - Перемотка вперёд"
+
+#: ui/settings.slint:17
+msgctxt "Hotkeys"
+msgid "Ctrl + ← - Seek backward"
+msgstr "Ctrl + ← - Перемотка назад"
+
+#: ui/settings.slint:18
+msgctxt "Hotkeys"
+msgid "Ctrl + ↑ - Volume up"
+msgstr "Ctrl + ↑ - Громкость +"
+
+#: ui/settings.slint:19
+msgctxt "Hotkeys"
+msgid "Ctrl + ↓ - Volume down"
+msgstr "Ctrl + ↓ - Громкость −"
+
+#: ui/settings.slint:20
+msgctxt "Hotkeys"
+msgid "→ - Next file"
+msgstr "→ - Следующий файл"
+
+#: ui/settings.slint:21
+msgctxt "Hotkeys"
+msgid "← - Previous file"
+msgstr "← - Предыдущий файл"
+
+#: ui/settings.slint:22
+msgctxt "Hotkeys"
+msgid "Shift + S - Copy to previous folder"
+msgstr "Shift + S - Копировать в предыдущую папку"
+
+msgctxt "Hotkeys"
+msgid "Hotkeys: "
+msgstr "Горячии клавиши: "
+
+#: ui/settings.slint:47
+msgctxt "Settings"
 msgid "Back"
 msgstr "Назад"
 
-#: ui/setting.slint:29
-msgctxt "Setting"
-msgid "If you found the app useful, please support me here:"
-msgstr "Если приложение оказалось вам полезным, поддержите меня здесь:"
+#: ui/settings.slint:55
+msgctxt "Settings"
+msgid "Language: "
+msgstr "Язык: "
 
-#: ui/setting.slint:48
-msgctxt "Setting"
-msgid "Licensed under the GNU GPLv3 [View License]"
-msgstr "Лицензировано под GNU GPLv3 [Просмотреть лицензию]"
+#: ui/settings.slint:73
+msgctxt "Settings"
+msgid "Theme mode: "
+msgstr "Режим темы: "
 
-#: ui/setting.slint:53
-msgctxt "Setting"
+#: ui/settings.slint:89
+msgctxt "Settings"
+msgid "Theme color: "
+msgstr "Цвет темы: "
+
+#: ui/settings.slint:109
+msgctxt "Settings"
+msgid "Icon legend: "
+msgstr "Значение иконок: "
+
+#: ui/settings.slint:125
+msgctxt "Settings"
+msgid " - Copy to previous folder"
+msgstr " - Копировать в предыдущую папку"
+
+#: ui/settings.slint:140
+msgctxt "Settings"
+msgid " - Copy"
+msgstr " - Копировать"
+
+#: ui/settings.slint:155
+msgctxt "Settings"
+msgid " - Toggle filter menu"
+msgstr " - Вкл/выкл меню фильтров"
+
+#: ui/settings.slint:170
+msgctxt "Settings"
+msgid " - Pixel-art filtering"
+msgstr " - Фильтрация пиксель-арта"
+
+#: ui/settings.slint:185
+msgctxt "Settings"
+msgid " - Stretch media"
+msgstr " - Растянуть изображения/видео"
+
+#: ui/settings.slint:217
+msgctxt "Settings"
+msgid " - Toggle file types"
+msgstr " - Вкл/выкл типы файлов"
+
+#: ui/settings.slint:235
+msgctxt "Settings"
+msgid "Licensed under the GNU GPLv3"
+msgstr "Лицензия GNU GPLv3"
+
+#: ui/settings.slint:240
+msgctxt "Settings"
+msgid "[View License]"
+msgstr "[Посмотреть лицензию]"
+
+#: ui/settings.slint:248
+msgctxt "Settings"
 msgid "Uses FFmpeg libraries (GPLv3)"
 msgstr "Использует библиотеки FFmpeg (GPLv3)"
 
-#: ui/setting.slint:60
-msgctxt "Setting"
+#: ui/settings.slint:256
+msgctxt "Settings"
+msgid "Made with Slint: "
+msgstr "Сделано с помощью Slint: "
+
+#: ui/settings.slint:272
+msgctxt "Settings"
 msgid "Source code: "
 msgstr "Исходный код: "
 
-#: ui/setting.slint:72
-msgctxt "Setting"
+#: ui/settings.slint:285
+msgctxt "Settings"
 msgid "Download: "
 msgstr "Скачать: "
+
+#: ui/settings.slint:298
+msgctxt "Settings"
+msgid "Support me: "
+msgstr "Поддержать: "
+
+#: ui/settings.slint:327
+msgctxt "Settings"
+msgid "<- Back"
+msgstr "<- Назад"
+
+#: ui/timeline.slint:313
+msgctxt "PlayerControls"
+msgid "Audio track"
+msgstr "Аудиодорожка"
+
+#: ui/timeline.slint:349
+msgctxt "PlayerControls"
+msgid "Subtitles"
+msgstr "Субтитры"

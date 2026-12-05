@@ -65,9 +65,9 @@ pub enum ThemeMode {
 
 #[derive(Debug, Clone, Default, Copy, Serialize, Deserialize)]
 pub enum ThemeColor {
-    #[default]
     Peach,
     Mint,
+    #[default]
     Hydrangea,
     Wallpaper(Rgb),
 }

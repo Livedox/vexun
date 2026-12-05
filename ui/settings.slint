@@ -23,7 +23,7 @@ component Hotkeys inherits VerticalLayout {
     ];
 
     Text {
-        text: "Hotkeys: ";
+        text: @tr("Hotkeys: ");
         font-size: 22px;
         font-weight: 600;
     }
@@ -335,7 +335,10 @@ export component Settings inherits Rectangle {
                 VerticalLayout {
                     padding-right: 16px;
 
-                    License {color: Colors.on-surface;}
+                    License {
+                        color: Colors.on-surface;
+                        font-size: 16px;
+                    }
                 }
             }
         }
