@@ -1,2 +1,9 @@
 /target
 .kilo
+avcodec-62.dll
+avdevice-62.dll
+avfilter-11.dll
+avfromat-62.dll
+avutil-60.dll
+swresample-6.dll
+swscale-9.dll
