@@ -50,7 +50,8 @@ export component MainWindow inherits Window {
     background: Colors.surface;
     preferred-width: 900px;
     preferred-height: 600px;
-
+    icon: @image-url("../assets/icon.png");
+    
     public function notify(text: string) {
         toast.show(text);
     }
